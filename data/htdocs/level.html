@@ -56,7 +56,7 @@
     html,
     body {
       inline-size: 100%;
-      block-size: 100dvh;
+      block-size: 100%;
       background-color: var(--bg-canvas);
       color: var(--txt-primary);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
@@ -77,21 +77,19 @@
     }
 
     .app-shell {
-      position: relative;
+      position: fixed;
+      inset: 0;
       display: grid;
-      grid-template-rows: auto minmax(210px, 1fr) auto;
+      grid-template-rows: auto minmax(140px, 1fr) auto;
       grid-template-columns: 1fr;
       inline-size: 100%;
-      block-size: 100dvh;
-      padding-block-start: calc(env(safe-area-inset-top, 0px) + 0.45rem);
-      padding-block-end: calc(env(safe-area-inset-bottom, 0px) + 0.65rem);
+      block-size: 100%;
+      padding-block-start: max(0.45rem, env(safe-area-inset-top, 0px));
+      padding-block-end: clamp(0.5rem, env(safe-area-inset-bottom, 0px), 1.15rem);
       padding-inline-start: calc(env(safe-area-inset-left, 0px) + 0.75rem);
       padding-inline-end: calc(env(safe-area-inset-right, 0px) + 0.75rem);
       gap: 0.55rem;
-      background:
-        radial-gradient(ellipse 80% 55% at 50% 25%, rgba(var(--col-accent-rgb), 0.11), transparent 72%),
-        var(--bg-canvas);
-      transition: background 0.5s ease;
+      background-color: var(--bg-canvas);
     }
 
     /* Header Bar */
@@ -423,8 +421,8 @@
     .metric-card {
       display: flex;
       flex-direction: column;
-      gap: 0.15rem;
-      padding: 0.62rem 0.8rem;
+      gap: 0.25rem;
+      padding: 0.48rem 0.68rem;
       border-radius: var(--radius-md);
       background: var(--bg-surface);
       border: 1px solid var(--border-subtle);
@@ -436,6 +434,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 0.35rem;
       font-size: 0.69rem;
       font-weight: 700;
       letter-spacing: 0.07em;
@@ -443,22 +442,28 @@
       color: var(--txt-muted);
     }
 
-    .metric-dir {
-      font-size: 0.72rem;
-      font-weight: 600;
-      text-transform: none;
-      letter-spacing: 0;
-      color: var(--txt-secondary);
-    }
-
     .metric-val {
-      font-size: clamp(1.38rem, 1.12rem + 1.4cqi, 1.95rem);
+      font-size: 0.88rem;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       letter-spacing: -0.02em;
-      line-height: 1.15;
+      line-height: 1.05;
+      text-transform: none;
       color: var(--col-accent);
       transition: color 0.3s ease;
+    }
+
+    .mini-stage {
+      position: relative;
+      inline-size: 100%;
+      block-size: clamp(64px, 9.2dvh, 86px);
+      min-block-size: 64px;
+    }
+
+    .mini-canvas {
+      display: block;
+      inline-size: 100%;
+      block-size: 100%;
     }
 
     /* 4-Wheel Lift Matrix */
@@ -698,16 +703,20 @@
         <div class="metric-card">
           <div class="metric-head">
             <span>Pitch</span>
-            <span class="metric-dir" id="pitch-dir">--</span>
+            <span class="metric-val" id="pitch-val">--.-&deg;</span>
           </div>
-          <div class="metric-val" id="pitch-val">--.-&deg;</div>
+          <div class="mini-stage">
+            <canvas class="mini-canvas" id="pitch-canvas" aria-hidden="true"></canvas>
+          </div>
         </div>
         <div class="metric-card">
           <div class="metric-head">
             <span>Roll</span>
-            <span class="metric-dir" id="roll-dir">--</span>
+            <span class="metric-val" id="roll-val">--.-&deg;</span>
           </div>
-          <div class="metric-val" id="roll-val">--.-&deg;</div>
+          <div class="mini-stage">
+            <canvas class="mini-canvas" id="roll-canvas" aria-hidden="true"></canvas>
+          </div>
         </div>
       </div>
 
@@ -835,6 +844,21 @@
         out[10] = (far + near) * nf;
         out[11] = -1;
         out[14] = 2 * far * near * nf;
+        return out;
+      }
+
+      function mat4Ortho(left, right, bottom, top, near, far) {
+        const out = new Float32Array(16);
+        const lr = 1 / (left - right);
+        const bt = 1 / (bottom - top);
+        const nf = 1 / (near - far);
+        out[0] = -2 * lr;
+        out[5] = -2 * bt;
+        out[10] = 2 * nf;
+        out[12] = (left + right) * lr;
+        out[13] = (top + bottom) * bt;
+        out[14] = (far + near) * nf;
+        out[15] = 1;
         return out;
       }
 
@@ -1191,209 +1215,201 @@
       }
 
       // =========================================================================
-      // WebGL1 Renderer Setup
+      // WebGL1 Renderer Setup (Main Stage + Offscreen Mini Profile Renderer)
       // =========================================================================
       const canvas = document.getElementById('van-canvas');
-      const gl = canvas.getContext('webgl', { antialias: true, alpha: true, powerPreference: 'high-performance' });
       const fallbackEl = document.getElementById('webgl-fallback');
+      const miniGlCanvas = document.createElement('canvas');
 
-      let rendererReady = false;
-      let program = null;
-      let uniforms = {};
-      let attribs = {};
+      const VS_SRC = `
+        attribute vec3 aPos;
+        attribute vec3 aNorm;
+        attribute vec3 aCol;
+        attribute float aAlpha;
+        attribute float aSpec;
+
+        uniform mat4 uMVP;
+        uniform mat4 uModel;
+
+        varying vec3 vWorldPos;
+        varying vec3 vNorm;
+        varying vec3 vCol;
+        varying float vAlpha;
+        varying float vSpec;
+
+        void main() {
+          vec4 wp = uModel * vec4(aPos, 1.0);
+          vWorldPos = wp.xyz;
+          vNorm = normalize(mat3(uModel[0].xyz, uModel[1].xyz, uModel[2].xyz) * aNorm);
+          vCol = aCol;
+          vAlpha = aAlpha;
+          vSpec = aSpec;
+          gl_Position = uMVP * vec4(aPos, 1.0);
+        }
+      `;
+
+      const FS_SRC = `
+        precision mediump float;
+        varying vec3 vWorldPos;
+        varying vec3 vNorm;
+        varying vec3 vCol;
+        varying float vAlpha;
+        varying float vSpec;
+
+        uniform vec3 uCamPos;
+        uniform vec3 uTint;
+        uniform float uUnlit;
+
+        void main() {
+          vec3 baseCol = vCol * uTint;
+          if (uUnlit > 0.5) {
+            gl_FragColor = vec4(baseCol, vAlpha);
+            return;
+          }
+          vec3 N = normalize(vNorm);
+          vec3 V = normalize(uCamPos - vWorldPos);
+          vec3 L1 = normalize(vec3(0.45, 0.85, 0.35));
+          vec3 L2 = normalize(vec3(-0.65, 0.35, -0.55));
+
+          float hemi = 0.42 + 0.24 * clamp(N.y, -1.0, 1.0);
+          float diff1 = max(dot(N, L1), 0.0) * 0.62;
+          float diff2 = max(dot(N, L2), 0.0) * 0.24;
+
+          vec3 H = normalize(L1 + V);
+          float specPow = mix(10.0, 64.0, vSpec);
+          float spec = pow(max(dot(N, H), 0.0), specPow) * vSpec * 0.55;
+
+          float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0) * vSpec * 0.25;
+          vec3 lit = baseCol * (hemi + diff1 + diff2) + vec3(0.88, 0.94, 1.0) * (spec + fresnel);
+          gl_FragColor = vec4(lit, vAlpha);
+        }
+      `;
+
+      function createGlContext(targetCanvas) {
+        const ctx = targetCanvas.getContext('webgl', { antialias: true, alpha: true, powerPreference: 'high-performance' });
+        if (!ctx) return null;
+
+        const compileShader = (type, src) => {
+          const s = ctx.createShader(type);
+          ctx.shaderSource(s, src);
+          ctx.compileShader(s);
+          if (!ctx.getShaderParameter(s, ctx.COMPILE_STATUS)) {
+            console.error(ctx.getShaderInfoLog(s));
+            return null;
+          }
+          return s;
+        };
+
+        const vs = compileShader(ctx.VERTEX_SHADER, VS_SRC);
+        const fs = compileShader(ctx.FRAGMENT_SHADER, FS_SRC);
+        if (!vs || !fs) return null;
+
+        const prog = ctx.createProgram();
+        ctx.attachShader(prog, vs);
+        ctx.attachShader(prog, fs);
+        ctx.linkProgram(prog);
+        if (!ctx.getProgramParameter(prog, ctx.LINK_STATUS)) return null;
+
+        ctx.useProgram(prog);
+        ctx.enable(ctx.DEPTH_TEST);
+        ctx.enable(ctx.BLEND);
+        ctx.blendFunc(ctx.SRC_ALPHA, ctx.ONE_MINUS_SRC_ALPHA);
+        ctx.enable(ctx.CULL_FACE);
+        ctx.cullFace(ctx.BACK);
+
+        const attribs = {
+          pos: ctx.getAttribLocation(prog, 'aPos'),
+          norm: ctx.getAttribLocation(prog, 'aNorm'),
+          col: ctx.getAttribLocation(prog, 'aCol'),
+          alpha: ctx.getAttribLocation(prog, 'aAlpha'),
+          spec: ctx.getAttribLocation(prog, 'aSpec')
+        };
+        const uniforms = {
+          mvp: ctx.getUniformLocation(prog, 'uMVP'),
+          model: ctx.getUniformLocation(prog, 'uModel'),
+          camPos: ctx.getUniformLocation(prog, 'uCamPos'),
+          tint: ctx.getUniformLocation(prog, 'uTint'),
+          unlit: ctx.getUniformLocation(prog, 'uUnlit')
+        };
+
+        const uploadMesh = (builder) => {
+          const makeBuf = (target, data) => {
+            const b = ctx.createBuffer();
+            ctx.bindBuffer(target, b);
+            ctx.bufferData(target, data, ctx.STATIC_DRAW);
+            return b;
+          };
+          const canUint32 = builder.vertCount > 65535 && (
+            (typeof WebGL2RenderingContext !== 'undefined' && ctx instanceof WebGL2RenderingContext) ||
+            Boolean(ctx.getExtension('OES_element_index_uint'))
+          );
+          return {
+            vbPos: makeBuf(ctx.ARRAY_BUFFER, new Float32Array(builder.pos)),
+            vbNorm: makeBuf(ctx.ARRAY_BUFFER, new Float32Array(builder.norm)),
+            vbCol: makeBuf(ctx.ARRAY_BUFFER, new Float32Array(builder.col)),
+            vbAlpha: makeBuf(ctx.ARRAY_BUFFER, new Float32Array(builder.alpha)),
+            vbSpec: makeBuf(ctx.ARRAY_BUFFER, new Float32Array(builder.spec)),
+            ib: makeBuf(ctx.ELEMENT_ARRAY_BUFFER, canUint32 ? new Uint32Array(builder.idx) : new Uint16Array(builder.idx)),
+            count: builder.idx.length,
+            idxType: canUint32 ? ctx.UNSIGNED_INT : ctx.UNSIGNED_SHORT
+          };
+        };
+
+        const drawMesh = (mesh, mvp, model, tint, unlit, cull = true, depthWrite = true) => {
+          if (cull) ctx.enable(ctx.CULL_FACE);
+          else ctx.disable(ctx.CULL_FACE);
+          ctx.depthMask(depthWrite);
+
+          ctx.uniformMatrix4fv(uniforms.mvp, false, mvp);
+          ctx.uniformMatrix4fv(uniforms.model, false, model);
+          ctx.uniform3fv(uniforms.tint, tint);
+          ctx.uniform1f(uniforms.unlit, unlit ? 1.0 : 0.0);
+
+          const bindAttr = (buf, loc, size) => {
+            ctx.bindBuffer(ctx.ARRAY_BUFFER, buf);
+            ctx.enableVertexAttribArray(loc);
+            ctx.vertexAttribPointer(loc, size, ctx.FLOAT, false, 0, 0);
+          };
+          bindAttr(mesh.vbPos, attribs.pos, 3);
+          bindAttr(mesh.vbNorm, attribs.norm, 3);
+          bindAttr(mesh.vbCol, attribs.col, 3);
+          bindAttr(mesh.vbAlpha, attribs.alpha, 1);
+          bindAttr(mesh.vbSpec, attribs.spec, 1);
+
+          ctx.bindBuffer(ctx.ELEMENT_ARRAY_BUFFER, mesh.ib);
+          ctx.drawElements(ctx.TRIANGLES, mesh.count, mesh.idxType, 0);
+        };
+
+        return { gl: ctx, uniforms, uploadMesh, drawMesh };
+      }
+
+      const mainCtx = createGlContext(canvas);
+      const miniCtx = createGlContext(miniGlCanvas);
+      const gl = mainCtx ? mainCtx.gl : null;
+      const rendererReady = Boolean(mainCtx);
       let meshes = {};
+      let miniVanMesh = null;
 
-      function uploadMesh(builder) {
-        const vbPos = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, vbPos);
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(builder.pos), gl.STATIC_DRAW);
-
-        const vbNorm = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, vbNorm);
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(builder.norm), gl.STATIC_DRAW);
-
-        const vbCol = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, vbCol);
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(builder.col), gl.STATIC_DRAW);
-
-        const vbAlpha = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, vbAlpha);
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(builder.alpha), gl.STATIC_DRAW);
-
-        const vbSpec = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, vbSpec);
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(builder.spec), gl.STATIC_DRAW);
-
-        const ib = gl.createBuffer();
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
-        const canUint32 = builder.vertCount > 65535 && (
-          (typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext) ||
-          Boolean(gl.getExtension('OES_element_index_uint'))
-        );
-        const idxArr = canUint32
-          ? new Uint32Array(builder.idx)
-          : new Uint16Array(builder.idx);
-        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idxArr, gl.STATIC_DRAW);
-
-        return {
-          vbPos, vbNorm, vbCol, vbAlpha, vbSpec, ib,
-          count: builder.idx.length,
-          idxType: canUint32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT
+      if (mainCtx) {
+        meshes = {
+          van: null,
+          deck: mainCtx.uploadMesh(buildTiltedDeckMesh()),
+          grid: mainCtx.uploadMesh(buildLevelGridMesh()),
+          beacon: mainCtx.uploadMesh(buildBeaconMesh())
         };
-      }
-
-      function compileShader(type, src) {
-        const s = gl.createShader(type);
-        gl.shaderSource(s, src);
-        gl.compileShader(s);
-        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-          console.error(gl.getShaderInfoLog(s));
-          return null;
-        }
-        return s;
-      }
-
-      if (gl) {
-        const vsSrc = `
-          attribute vec3 aPos;
-          attribute vec3 aNorm;
-          attribute vec3 aCol;
-          attribute float aAlpha;
-          attribute float aSpec;
-
-          uniform mat4 uMVP;
-          uniform mat4 uModel;
-
-          varying vec3 vWorldPos;
-          varying vec3 vNorm;
-          varying vec3 vCol;
-          varying float vAlpha;
-          varying float vSpec;
-
-          void main() {
-            vec4 wp = uModel * vec4(aPos, 1.0);
-            vWorldPos = wp.xyz;
-            vNorm = normalize(mat3(uModel[0].xyz, uModel[1].xyz, uModel[2].xyz) * aNorm);
-            vCol = aCol;
-            vAlpha = aAlpha;
-            vSpec = aSpec;
-            gl_Position = uMVP * vec4(aPos, 1.0);
-          }
-        `;
-
-        const fsSrc = `
-          precision mediump float;
-          varying vec3 vWorldPos;
-          varying vec3 vNorm;
-          varying vec3 vCol;
-          varying float vAlpha;
-          varying float vSpec;
-
-          uniform vec3 uCamPos;
-          uniform vec3 uTint;
-          uniform float uUnlit;
-
-          void main() {
-            vec3 baseCol = vCol * uTint;
-            if (uUnlit > 0.5) {
-              gl_FragColor = vec4(baseCol, vAlpha);
-              return;
-            }
-            vec3 N = normalize(vNorm);
-            vec3 V = normalize(uCamPos - vWorldPos);
-            vec3 L1 = normalize(vec3(0.45, 0.85, 0.35));
-            vec3 L2 = normalize(vec3(-0.65, 0.35, -0.55));
-
-            float hemi = 0.42 + 0.24 * clamp(N.y, -1.0, 1.0);
-            float diff1 = max(dot(N, L1), 0.0) * 0.62;
-            float diff2 = max(dot(N, L2), 0.0) * 0.24;
-
-            vec3 H = normalize(L1 + V);
-            float specPow = mix(10.0, 64.0, vSpec);
-            float spec = pow(max(dot(N, H), 0.0), specPow) * vSpec * 0.55;
-
-            float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0) * vSpec * 0.25;
-            vec3 lit = baseCol * (hemi + diff1 + diff2) + vec3(0.88, 0.94, 1.0) * (spec + fresnel);
-            gl_FragColor = vec4(lit, vAlpha);
-          }
-        `;
-
-        const vs = compileShader(gl.VERTEX_SHADER, vsSrc);
-        const fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
-        if (vs && fs) {
-          program = gl.createProgram();
-          gl.attachShader(program, vs);
-          gl.attachShader(program, fs);
-          gl.linkProgram(program);
-          if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
-            gl.useProgram(program);
-            attribs = {
-              pos: gl.getAttribLocation(program, 'aPos'),
-              norm: gl.getAttribLocation(program, 'aNorm'),
-              col: gl.getAttribLocation(program, 'aCol'),
-              alpha: gl.getAttribLocation(program, 'aAlpha'),
-              spec: gl.getAttribLocation(program, 'aSpec')
-            };
-            uniforms = {
-              mvp: gl.getUniformLocation(program, 'uMVP'),
-              model: gl.getUniformLocation(program, 'uModel'),
-              camPos: gl.getUniformLocation(program, 'uCamPos'),
-              tint: gl.getUniformLocation(program, 'uTint'),
-              unlit: gl.getUniformLocation(program, 'uUnlit')
-            };
-            meshes = {
-              van: null,
-              deck: uploadMesh(buildTiltedDeckMesh()),
-              grid: uploadMesh(buildLevelGridMesh()),
-              beacon: uploadMesh(buildBeaconMesh())
-            };
-            fetch('ProMaster_2015_White_meshopt.glb')
-              .then((r) => {
-                if (!r.ok) throw new Error('HTTP ' + r.status);
-                return r.arrayBuffer();
-              })
-              .then((buf) => buildGlbVanMesh(buf))
-              .then((meshData) => {
-                meshes.van = uploadMesh(meshData);
-              })
-              .catch((err) => console.error('Failed to load van GLB:', err));
-            gl.enable(gl.DEPTH_TEST);
-            gl.enable(gl.BLEND);
-            gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-            gl.enable(gl.CULL_FACE);
-            gl.cullFace(gl.BACK);
-            rendererReady = true;
-          }
-        }
-      }
-
-      if (!rendererReady) {
+        fetch('ProMaster_2015_White_meshopt.glb')
+          .then((r) => {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.arrayBuffer();
+          })
+          .then((buf) => buildGlbVanMesh(buf))
+          .then((meshData) => {
+            meshes.van = mainCtx.uploadMesh(meshData);
+            if (miniCtx) miniVanMesh = miniCtx.uploadMesh(meshData);
+          })
+          .catch((err) => console.error('Failed to load van GLB:', err));
+      } else {
         fallbackEl.hidden = false;
-      }
-
-      function drawMesh(mesh, mvp, model, tint, unlit, cull = true, depthWrite = true) {
-        if (cull) gl.enable(gl.CULL_FACE);
-        else gl.disable(gl.CULL_FACE);
-        gl.depthMask(depthWrite);
-
-        gl.uniformMatrix4fv(uniforms.mvp, false, mvp);
-        gl.uniformMatrix4fv(uniforms.model, false, model);
-        gl.uniform3fv(uniforms.tint, tint);
-        gl.uniform1f(uniforms.unlit, unlit ? 1.0 : 0.0);
-
-        const bindAttr = (buf, loc, size) => {
-          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-          gl.enableVertexAttribArray(loc);
-          gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
-        };
-        bindAttr(mesh.vbPos, attribs.pos, 3);
-        bindAttr(mesh.vbNorm, attribs.norm, 3);
-        bindAttr(mesh.vbCol, attribs.col, 3);
-        bindAttr(mesh.vbAlpha, attribs.alpha, 1);
-        bindAttr(mesh.vbSpec, attribs.spec, 1);
-
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ib);
-        gl.drawElements(gl.TRIANGLES, mesh.count, mesh.idxType, 0);
       }
 
       // =========================================================================
@@ -1412,9 +1428,9 @@
         statusSub: document.getElementById('status-sub'),
         wheelDims: document.getElementById('wheel-dims'),
         pitchVal: document.getElementById('pitch-val'),
-        pitchDir: document.getElementById('pitch-dir'),
         rollVal: document.getElementById('roll-val'),
-        rollDir: document.getElementById('roll-dir'),
+        pitchCanvas: document.getElementById('pitch-canvas'),
+        rollCanvas: document.getElementById('roll-canvas'),
         wheels: {
           fl: { box: document.getElementById('wheel-fl'), val: document.getElementById('lift-fl'), x: -0.885, z: -2.23, name: 'Front-Driver' },
           fr: { box: document.getElementById('wheel-fr'), val: document.getElementById('lift-fr'), x:  0.885, z: -2.23, name: 'Front-Pass' },
@@ -1471,8 +1487,6 @@
         if (Number.isNaN(p) || Number.isNaN(r)) {
           el.pitchVal.textContent = '--.-°';
           el.rollVal.textContent = '--.-°';
-          el.pitchDir.textContent = 'Waiting';
-          el.rollDir.textContent = 'Waiting';
           el.statusTitle.textContent = 'Waiting for IMU';
           el.statusSub.textContent = 'Reading orientation stream...';
           el.lowestTag.textContent = 'Connecting...';
@@ -1483,11 +1497,9 @@
         const rSev = severityFor(r);
         el.pitchVal.textContent = fmtDeg(p);
         el.pitchVal.style.color = pSev.hex;
-        el.pitchDir.textContent = Math.abs(p) <= 1.0 ? 'Level' : (p > 0 ? 'Front High' : 'Rear High');
 
         el.rollVal.textContent = fmtDeg(r);
         el.rollVal.style.color = rSev.hex;
-        el.rollDir.textContent = Math.abs(r) <= 1.0 ? 'Level' : (r > 0 ? 'Driver High' : 'Pass. High');
 
         const maxTilt = Math.max(Math.abs(p), Math.abs(r));
         const overall = severityFor(maxTilt);
@@ -1572,6 +1584,102 @@
         return { w, h, aspect: w / h };
       }
 
+      const pitch2d = el.pitchCanvas ? el.pitchCanvas.getContext('2d') : null;
+      const roll2d = el.rollCanvas ? el.rollCanvas.getContext('2d') : null;
+
+      function renderMiniProfile(targetCanvas, targetCtx, isPitch, mVan, tiltRad, sevHex) {
+        if (!targetCanvas || !targetCtx) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(1, Math.round(targetCanvas.clientWidth * dpr));
+        const h = Math.max(1, Math.round(targetCanvas.clientHeight * dpr));
+        if (w <= 1 || h <= 1) return;
+        if (targetCanvas.width !== w || targetCanvas.height !== h) {
+          targetCanvas.width = w;
+          targetCanvas.height = h;
+        }
+
+        targetCtx.clearRect(0, 0, w, h);
+
+        const orthoHalfH = isPitch ? 2.65 : 2.05;
+        const orthoHalfW = orthoHalfH * (w / h);
+
+        if (miniCtx && miniVanMesh) {
+          if (miniGlCanvas.width !== w || miniGlCanvas.height !== h) {
+            miniGlCanvas.width = w;
+            miniGlCanvas.height = h;
+          }
+          const mgl = miniCtx.gl;
+          mgl.viewport(0, 0, w, h);
+          mgl.clearColor(0, 0, 0, 0);
+          mgl.clear(mgl.COLOR_BUFFER_BIT | mgl.DEPTH_BUFFER_BIT);
+
+          const center = transformPoint(mVan, 0, 1.25, 0);
+          const eye = isPitch
+            ? [center[0] + 10, center[1], center[2]]
+            : [center[0], center[1], center[2] - 10];
+          const view = mat4LookAt(eye, center, [0, 1, 0]);
+          const proj = mat4Ortho(-orthoHalfW, orthoHalfW, -orthoHalfH, orthoHalfH, 1, 30);
+          const vp = mat4Mul(proj, view);
+
+          mgl.uniform3fv(miniCtx.uniforms.camPos, eye);
+          miniCtx.drawMesh(miniVanMesh, mat4Mul(vp, mVan), mVan, [1, 1, 1], false, false, true);
+          targetCtx.drawImage(miniGlCanvas, 0, 0);
+        }
+
+        const cx = w * 0.5;
+        const cy = h * 0.5;
+        const vanHalfWorld = isPitch ? 3.22 : 1.08;
+        const vanHalfPx = (vanHalfWorld / orthoHalfW) * cx;
+        const rOuter = cx - 2 * dpr;
+        const tickLen = Math.max(6 * dpr, Math.min(12 * dpr, rOuter - vanHalfPx - 4 * dpr));
+        const rInner = rOuter - tickLen;
+        if (rInner <= vanHalfPx + 2 * dpr) return;
+
+        const rArc = (rInner + rOuter) * 0.5;
+        const maxSafeAng = Math.asin(Math.min(1, Math.max(0, (cy - 2.5 * dpr) / rOuter)));
+        const arcSpan = Math.min(MAX_VIS_TILT_DEG * DEG2RAD, maxSafeAng);
+
+        targetCtx.save();
+        targetCtx.lineCap = 'round';
+
+        // Arcs along which the tick marks travel
+        if (arcSpan > 0.05) {
+          targetCtx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+          targetCtx.lineWidth = 1.25 * dpr;
+          targetCtx.beginPath();
+          targetCtx.arc(cx, cy, rArc, -arcSpan, arcSpan);
+          targetCtx.stroke();
+          targetCtx.beginPath();
+          targetCtx.arc(cx, cy, rArc, Math.PI - arcSpan, Math.PI + arcSpan);
+          targetCtx.stroke();
+        }
+
+        // Fixed true-level reference ticks on left and right
+        targetCtx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+        targetCtx.lineWidth = 1.5 * dpr;
+        targetCtx.beginPath();
+        targetCtx.moveTo(cx - rOuter, cy);
+        targetCtx.lineTo(cx - rInner, cy);
+        targetCtx.moveTo(cx + rInner, cy);
+        targetCtx.lineTo(cx + rOuter, cy);
+        targetCtx.stroke();
+
+        // Rotating ticks bounded to the arc span so they never flatten or leave the axis
+        const clampedTilt = clamp(tiltRad, -arcSpan, arcSpan);
+        const c = Math.cos(clampedTilt);
+        const s = Math.sin(clampedTilt);
+        targetCtx.strokeStyle = sevHex;
+        targetCtx.lineWidth = 2.0 * dpr;
+        targetCtx.beginPath();
+        targetCtx.moveTo(cx - rOuter * c, cy + rOuter * s);
+        targetCtx.lineTo(cx - rInner * c, cy + rInner * s);
+        targetCtx.moveTo(cx + rInner * c, cy - rInner * s);
+        targetCtx.lineTo(cx + rOuter * c, cy - rOuter * s);
+        targetCtx.stroke();
+
+        targetCtx.restore();
+      }
+
       function renderFrame(now) {
         const dt = clamp((now - lastTime) * 0.001, 0.001, 0.1);
         lastTime = now;
@@ -1627,6 +1735,10 @@
           el.autoCamBtn.hidden = false;
         }
 
+        const visPitch = clamp(state.smoothPitch * state.smoothExaggeration, -MAX_VIS_TILT_DEG, MAX_VIS_TILT_DEG) * DEG2RAD;
+        const visRoll  = clamp(state.smoothRoll  * state.smoothExaggeration, -MAX_VIS_TILT_DEG, MAX_VIS_TILT_DEG) * DEG2RAD;
+        const mVan = mat4Tilt(visPitch, visRoll);
+
         if (rendererReady) {
           gl.viewport(0, 0, size.w, size.h);
           gl.clearColor(0, 0, 0, 0);
@@ -1643,11 +1755,8 @@
           const proj = mat4Perspective(38 * DEG2RAD, size.aspect, 0.2, 60.0);
           const vp = mat4Mul(proj, view);
 
-          gl.uniform3fv(uniforms.camPos, eye);
+          gl.uniform3fv(mainCtx.uniforms.camPos, eye);
 
-          const visPitch = clamp(state.smoothPitch * state.smoothExaggeration, -MAX_VIS_TILT_DEG, MAX_VIS_TILT_DEG) * DEG2RAD;
-          const visRoll  = clamp(state.smoothRoll  * state.smoothExaggeration, -MAX_VIS_TILT_DEG, MAX_VIS_TILT_DEG) * DEG2RAD;
-          const mVan = mat4Tilt(visPitch, visRoll);
           const mIdent = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
           lastCam = { eye, view, aspect: size.aspect, mVan };
           let mVanDraw = mVan;
@@ -1660,16 +1769,16 @@
 
           // 1. 2015 RAM ProMaster 159" EXT High Roof (GLB)
           if (meshes.van) {
-            drawMesh(meshes.van, mat4Mul(vp, mVanDraw), mVanDraw, [1, 1, 1], false, false, true);
+            mainCtx.drawMesh(meshes.van, mat4Mul(vp, mVanDraw), mVanDraw, [1, 1, 1], false, false, true);
           }
 
           // 2. Translucent tilted terrain deck under tires
-          drawMesh(meshes.deck, mat4Mul(vp, mVan), mVan, [1, 1, 1], true, false, false);
+          mainCtx.drawMesh(meshes.deck, mat4Mul(vp, mVan), mVan, [1, 1, 1], true, false, false);
 
           // 3. Stationary true-level reference reticle at y = 0
           const maxTilt = Math.max(Math.abs(state.smoothPitch), Math.abs(state.smoothRoll));
           const gridSev = severityFor(Number.isNaN(state.pitch) ? 0 : maxTilt);
-          drawMesh(meshes.grid, vp, mIdent, gridSev.vec, true, false, false);
+          mainCtx.drawMesh(meshes.grid, vp, mIdent, gridSev.vec, true, false, false);
 
           // 4. Lowest corner pulsing beacon & vertical lift column to horizontal y = 0 plane
           if (!Number.isNaN(state.pitch) && state.lowestKey && tiltMag > DEADZONE_DEG) {
@@ -1683,9 +1792,14 @@
               0, 0, pulse, 0,
               worldCorner[0], worldCorner[1], worldCorner[2], 1
             ]);
-            drawMesh(meshes.beacon, mat4Mul(vp, mBeacon), mBeacon, gridSev.vec, true, false, false);
+            mainCtx.drawMesh(meshes.beacon, mat4Mul(vp, mBeacon), mBeacon, gridSev.vec, true, false, false);
           }
         }
+
+        const pSev = severityFor(Number.isNaN(state.pitch) ? 0 : state.smoothPitch);
+        const rSev = severityFor(Number.isNaN(state.roll) ? 0 : state.smoothRoll);
+        renderMiniProfile(el.pitchCanvas, pitch2d, true, mVan, visPitch, pSev.hex);
+        renderMiniProfile(el.rollCanvas, roll2d, false, mVan, visRoll, rSev.hex);
 
         requestAnimationFrame(renderFrame);
       }
