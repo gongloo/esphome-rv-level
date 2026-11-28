@@ -21,7 +21,7 @@
   - Uses ESPHome's native `lsm6ds` and `motion` components with configurable axis mapping (`imu_axis_x`, `imu_axis_y`, `imu_axis_z`).
   - Publishes smoothed `Van Pitch` and `Van Roll` sensors, `IMU Temperature`, and a `Van Moving` binary sensor.
 - **NVS-Persisted Calibration**:
-  - Set your current parked stance as level (`Calibrate Van Level`) or revert to factory defaults (`Reset Van Level Calibration`) directly from the PWA or Home Assistant.
+  - Set your current parked stance as level (`Calibrate Van Level`) or revert to factory defaults (`Reset Van Level Calibration`) from the stock ESPHome web UI (`http://<device-name>.local/`) or Home Assistant.
 
 ---
 
@@ -157,7 +157,7 @@ esphome run your-device.yaml
 Once flashed, open `http://<device-name>.local/level` (or `http://<device-ip>/level`) in your browser:
 
 - **Install as App**: On iOS Safari or Android Chrome, use **Add to Home Screen** / **Install App** for a full-screen standalone experience.
-- **Calibration**: Tap the spirit-level icon in the top-right corner to set your current parked stance as `0.0°` or reset calibration to factory defaults.
+- **Calibration**: Trigger `Calibrate Van Level` or `Reset Van Level Calibration` from the stock ESPHome web UI (`http://<device-name>.local/`) or Home Assistant.
 - **Vehicle Dimensions**: Adjust **Wheelbase** and **Track Width** (in inches) at runtime from the stock ESPHome web UI (`http://<device-name>.local/`) or Home Assistant; values persist to NVS and update per-corner lift calculations live.
 - **Demo Mode**: Append `?demo=1` (e.g., `/level?demo=1`) to test pitch/roll sliders and presets without live IMU data.
 
