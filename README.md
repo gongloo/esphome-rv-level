@@ -8,6 +8,10 @@
 
 **ESPHome RV Level** is a reusable ESPHome package and standalone Progressive Web App (PWA) for leveling campervans and RVs. It pairs an **LSM6DSOX** 6-axis IMU over I2C with a real-time 3D WebGL visualization served directly from the ESP32's flash storage.
 
+<div align="center">
+  <img src="docs/screenshot.png" width="320" alt="RV Level PWA Interface">
+</div>
+
 ---
 
 ## 🌟 Key Features
