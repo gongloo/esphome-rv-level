@@ -375,7 +375,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 0.35rem;
-      font-size: 0.74rem;
+      font-size: 0.78rem;
       font-weight: 700;
       letter-spacing: 0.07em;
       text-transform: uppercase;
@@ -383,7 +383,7 @@
     }
 
     .metric-val {
-      font-size: 1.02rem;
+      font-size: 1.14rem;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       letter-spacing: -0.02em;
@@ -396,8 +396,8 @@
     .mini-stage {
       position: relative;
       inline-size: 100%;
-      block-size: clamp(76px, 11dvh, 102px);
-      min-block-size: 76px;
+      block-size: clamp(88px, 13dvh, 116px);
+      min-block-size: 88px;
     }
 
     .mini-canvas {
@@ -421,7 +421,7 @@
       align-items: center;
       justify-content: space-between;
       margin-block-end: 0.48rem;
-      font-size: 0.74rem;
+      font-size: 0.78rem;
       font-weight: 700;
       letter-spacing: 0.07em;
       text-transform: uppercase;
@@ -461,13 +461,13 @@
     }
 
     .wheel-label {
-      font-size: 0.80rem;
+      font-size: 0.84rem;
       font-weight: 600;
       color: var(--txt-secondary);
     }
 
     .wheel-lift {
-      font-size: 1.02rem;
+      font-size: 1.14rem;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       color: var(--txt-primary);
@@ -1551,8 +1551,11 @@
 
         targetCtx.clearRect(0, 0, w, h);
 
-        const orthoHalfH = isPitch ? 2.65 : 2.05;
-        const orthoHalfW = orthoHalfH * (w / h);
+        const baseHalfH = 2.45;
+        const minHalfW = 4.65;
+        const aspect = w / h;
+        const orthoHalfW = Math.max(baseHalfH * aspect, minHalfW);
+        const orthoHalfH = orthoHalfW / aspect;
 
         if (miniCtx && miniVanMesh) {
           if (miniGlCanvas.width !== w || miniGlCanvas.height !== h) {
