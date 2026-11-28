@@ -87,7 +87,7 @@
       padding-block-end: calc(env(safe-area-inset-bottom, 0px) + 0.65rem);
       padding-inline-start: calc(env(safe-area-inset-left, 0px) + 0.75rem);
       padding-inline-end: calc(env(safe-area-inset-right, 0px) + 0.75rem);
-      gap: 0.6rem;
+      gap: 0.55rem;
       background:
         radial-gradient(ellipse 80% 55% at 50% 25%, rgba(var(--col-accent-rgb), 0.11), transparent 72%),
         var(--bg-canvas);
@@ -101,7 +101,6 @@
       justify-content: space-between;
       gap: 0.6rem;
       z-index: 5;
-      min-block-size: 40px;
     }
 
     .brand-container {
@@ -115,40 +114,20 @@
     .brand-row {
       display: flex;
       align-items: center;
-      gap: 0.55rem;
-    }
-
-    .brand-icon {
-      inline-size: 28px;
-      block-size: 28px;
-      border-radius: 8px;
-      background: linear-gradient(135deg, rgba(45, 212, 191, 0.22), rgba(16, 231, 157, 0.08));
-      border: 1px solid rgba(45, 212, 191, 0.35);
-      display: grid;
-      place-items: center;
-      color: var(--col-teal);
-      flex-shrink: 0;
     }
 
     .brand-title {
-      font-size: clamp(1.02rem, 0.92rem + 0.6cqi, 1.28rem);
+      font-size: clamp(1.45rem, 1.25rem + 1cqi, 1.85rem);
       font-weight: 700;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.025em;
       color: var(--txt-primary);
-      line-height: 1.15;
-    }
-
-    .brand-sub {
-      font-size: 0.7rem;
-      font-weight: 500;
-      color: var(--txt-muted);
-      letter-spacing: 0.01em;
+      line-height: 1;
     }
 
     .version-drawer {
       position: absolute;
       inset-block-start: calc(100% + 4px);
-      inset-inline-start: 36px;
+      inset-inline-start: 0;
       background: var(--bg-surface-strong);
       border: 1px solid var(--border-strong);
       border-radius: 8px;
@@ -296,6 +275,11 @@
 
     .hud-pill.actionable:active {
       transform: scale(0.95);
+    }
+
+    .hud-pill.actionable:focus-visible {
+      outline: 2px solid var(--col-teal);
+      outline-offset: 2px;
     }
 
     .hud-pill.moving-badge {
@@ -651,15 +635,7 @@
     <header class="topbar">
       <div class="brand-container" id="brand-btn" role="button" tabindex="0" aria-label="Show firmware version">
         <div class="brand-row">
-          <div class="brand-icon" aria-hidden="true">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z" />
-            </svg>
-          </div>
-          <div>
-            <div class="brand-title">RV Level</div>
-            <div class="brand-sub">3D Leveling Assistant</div>
-          </div>
+          <div class="brand-title">RV Level</div>
         </div>
         <div class="version-drawer" id="version-drawer">v${version}</div>
       </div>
@@ -676,7 +652,7 @@
       <canvas id="van-canvas"></canvas>
       <div class="stage-overlay-top">
         <div class="pill-group">
-          <span class="hud-pill">Tilt <strong>5&times;</strong></span>
+          <button type="button" class="hud-pill actionable" id="tilt-exag-btn" aria-pressed="true">Tilt <strong id="tilt-exag-val">5&times;</strong></button>
           <span class="hud-pill" id="cam-mode-pill">Auto Top-Down</span>
           <button type="button" class="hud-pill actionable" id="auto-cam-btn" hidden>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
@@ -791,13 +767,14 @@
       // Constants & Configuration
       // =========================================================================
       const DEG2RAD = Math.PI / 180;
-      const EXAGGERATION = 5.0;
+      const EXAGGERATION_HIGH = 5.0;
+      const EXAGGERATION_LOW = 1.0;
       const MAX_VIS_TILT_DEG = 32.0;
       const DEADZONE_DEG = 0.5;
       const FULL_TILT_DEG = 3.0;
       const CAM_TOP_DOWN_ELEV_DEG = 84.0;   // Camera elevation when level (top-down)
       const CAM_MIN_TILT_ELEV_DEG = 10.0;   // Lowest auto-camera elevation when tilted (degrees above horizontal)
-      const CAM_MANUAL_MIN_ELEV_DEG = 3.0;  // Lowest elevation allowed during manual drag
+      const CAM_MANUAL_MIN_ELEV_DEG = -8.0; // Lowest elevation allowed during manual drag (crosses y=0 plane)
       const CAM_TOP_DOWN_TARGET_Y = 0.95;   // Look-at target height when level (meters)
       const CAM_MIN_TILT_TARGET_Y = 0.78;   // Look-at target height at lowest tilted POV (meters)
       const DEFAULT_WHEELBASE_IN = 159.0;
@@ -1425,6 +1402,8 @@
       const el = {
         connPill: document.getElementById('conn-pill'),
         connLabel: document.getElementById('conn-label'),
+        tiltExagBtn: document.getElementById('tilt-exag-btn'),
+        tiltExagVal: document.getElementById('tilt-exag-val'),
         camModePill: document.getElementById('cam-mode-pill'),
         autoCamBtn: document.getElementById('auto-cam-btn'),
         movingPill: document.getElementById('moving-pill'),
@@ -1458,6 +1437,8 @@
         trackWidthIn: DEFAULT_TRACK_WIDTH_IN,
         smoothPitch: 0,
         smoothRoll: 0,
+        tiltExaggeration: EXAGGERATION_HIGH,
+        smoothExaggeration: EXAGGERATION_HIGH,
         cameraMode: 'auto', // 'auto' | 'manual'
         camAz: 0,
         camElev: 84 * DEG2RAD,
@@ -1601,6 +1582,7 @@
         const tiltAlpha = 1 - Math.exp(-dt / 0.14);
         state.smoothPitch = lerp(state.smoothPitch, targetPitch, tiltAlpha);
         state.smoothRoll  = lerp(state.smoothRoll, targetRoll, tiltAlpha);
+        state.smoothExaggeration = lerp(state.smoothExaggeration, state.tiltExaggeration, tiltAlpha);
 
         const tiltMag = Math.hypot(state.smoothPitch, state.smoothRoll);
         const tTilt = smoothstep(DEADZONE_DEG, FULL_TILT_DEG, tiltMag);
@@ -1663,8 +1645,8 @@
 
           gl.uniform3fv(uniforms.camPos, eye);
 
-          const visPitch = clamp(state.smoothPitch * EXAGGERATION, -MAX_VIS_TILT_DEG, MAX_VIS_TILT_DEG) * DEG2RAD;
-          const visRoll  = clamp(state.smoothRoll  * EXAGGERATION, -MAX_VIS_TILT_DEG, MAX_VIS_TILT_DEG) * DEG2RAD;
+          const visPitch = clamp(state.smoothPitch * state.smoothExaggeration, -MAX_VIS_TILT_DEG, MAX_VIS_TILT_DEG) * DEG2RAD;
+          const visRoll  = clamp(state.smoothRoll  * state.smoothExaggeration, -MAX_VIS_TILT_DEG, MAX_VIS_TILT_DEG) * DEG2RAD;
           const mVan = mat4Tilt(visPitch, visRoll);
           const mIdent = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
           lastCam = { eye, view, aspect: size.aspect, mVan };
@@ -1932,6 +1914,14 @@
 
       canvas.addEventListener('dblclick', resetAutoCamera);
       el.autoCamBtn.addEventListener('click', resetAutoCamera);
+
+      el.tiltExagBtn.addEventListener('click', () => {
+        const isHigh = state.tiltExaggeration === EXAGGERATION_HIGH;
+        state.tiltExaggeration = isHigh ? EXAGGERATION_LOW : EXAGGERATION_HIGH;
+        el.tiltExagVal.textContent = `${state.tiltExaggeration}\u00d7`;
+        el.tiltExagBtn.setAttribute('aria-pressed', String(!isHigh));
+        if (navigator.vibrate) try { navigator.vibrate(8); } catch (_) {}
+      });
 
       // =========================================================================
       // Brand Version Toggle
