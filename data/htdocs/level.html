@@ -21,7 +21,6 @@
 
       --bg-canvas: #070E1B;
       --bg-surface: rgba(15, 25, 41, 0.78);
-      --bg-surface-strong: rgba(15, 25, 41, 0.94);
       --border-subtle: rgba(148, 163, 184, 0.14);
       --border-strong: rgba(148, 163, 184, 0.28);
 
@@ -101,51 +100,17 @@
       z-index: 5;
     }
 
-    .brand-container {
-      position: relative;
-      display: inline-flex;
-      flex-direction: column;
-      align-items: flex-start;
-      cursor: pointer;
-    }
-
-    .brand-row {
-      display: flex;
-      align-items: center;
-    }
-
     .brand-title {
+      appearance: none;
+      background: none;
+      border: 0;
+      font-family: inherit;
       font-size: clamp(1.45rem, 1.25rem + 1cqi, 1.85rem);
       font-weight: 700;
       letter-spacing: -0.025em;
       color: var(--txt-primary);
       line-height: 1;
-    }
-
-    .version-drawer {
-      position: absolute;
-      inset-block-start: calc(100% + 4px);
-      inset-inline-start: 0;
-      background: var(--bg-surface-strong);
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      padding: 0.22rem 0.55rem;
-      font-size: 0.72rem;
-      font-weight: 600;
-      color: var(--col-teal);
-      opacity: 0;
-      transform: translateY(-4px);
-      pointer-events: none;
-      transition: opacity 0.2s ease, transform 0.2s ease;
-      white-space: nowrap;
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      z-index: 20;
-    }
-
-    .brand-container.show-version .version-drawer {
-      opacity: 1;
-      transform: translateY(0);
+      cursor: pointer;
     }
 
     .topbar-actions {
@@ -203,9 +168,6 @@
       min-block-size: 0;
       min-inline-size: 0;
       touch-action: manipulation;
-      -webkit-user-select: none;
-      user-select: none;
-      -webkit-touch-callout: none;
     }
 
     #van-canvas {
@@ -213,9 +175,6 @@
       inline-size: 100%;
       block-size: 100%;
       touch-action: none;
-      -webkit-user-select: none;
-      user-select: none;
-      -webkit-touch-callout: none;
       cursor: grab;
     }
 
@@ -290,46 +249,6 @@
     @keyframes pulseBadge {
       0%, 100% { opacity: 0.78; }
       50% { opacity: 1; }
-    }
-
-    .stage-overlay-bottom {
-      position: absolute;
-      inset-block-end: 0.55rem;
-      inset-inline: 0.7rem;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      pointer-events: none;
-      z-index: 4;
-    }
-
-    .stage-hint {
-      font-size: 0.68rem;
-      font-weight: 600;
-      color: rgba(148, 163, 184, 0.68);
-      letter-spacing: 0.02em;
-      white-space: nowrap;
-    }
-
-    .lowest-tag {
-      margin-inline-start: auto;
-      padding: 0.26rem 0.62rem;
-      border-radius: var(--radius-pill);
-      background: rgba(7, 14, 27, 0.78);
-      border: 1px solid rgba(var(--col-accent-rgb), 0.38);
-      color: var(--col-accent);
-      font-size: 0.72rem;
-      font-weight: 600;
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      white-space: nowrap;
-    }
-
-    @container stage (inline-size < 450px) {
-      .stage-hint {
-        display: none;
-      }
     }
 
     .webgl-fallback {
@@ -456,10 +375,6 @@
       background: rgba(239, 68, 68, 0.14);
     }
 
-    .wheel-cell.zero {
-      border-color: rgba(16, 231, 157, 0.28);
-    }
-
     .wheel-label {
       font-size: 0.84rem;
       font-weight: 600;
@@ -481,10 +396,6 @@
       color: var(--col-danger);
     }
 
-    .wheel-cell.zero .wheel-lift {
-      color: var(--col-level);
-    }
-
     /* Demo Drawer (?demo=1 only) */
     .demo-panel {
       display: grid;
@@ -493,10 +404,6 @@
       border-radius: var(--radius-md);
       background: rgba(12, 22, 42, 0.92);
       border: 1px solid rgba(56, 189, 248, 0.35);
-    }
-
-    .demo-panel[hidden] {
-      display: none;
     }
 
     .demo-row {
@@ -545,7 +452,6 @@
       .stage-card {
         grid-column: 1;
         grid-row: 2;
-        min-block-size: 0;
       }
 
       .hud-panel {
@@ -565,7 +471,6 @@
         animation: none;
       }
 
-      .app-shell,
       .metric-val,
       .wheel-cell {
         transition: none;
@@ -577,11 +482,9 @@
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <div class="brand-container" id="brand-btn" role="button" tabindex="0" aria-label="Show firmware version">
-        <div class="brand-row">
-          <div class="brand-title">RV Level</div>
-        </div>
-        <div class="version-drawer" id="version-drawer">v${version}</div>
+      <div class="pill-group">
+        <button type="button" class="brand-title" id="brand-title">RV Level</button>
+        <span class="hud-pill" id="version-pill" hidden>v${version}</span>
       </div>
 
       <div class="topbar-actions">
@@ -598,19 +501,9 @@
         <div class="pill-group">
           <button type="button" class="hud-pill actionable" id="tilt-exag-btn" aria-pressed="true">Tilt <strong id="tilt-exag-val">5&times;</strong></button>
           <span class="hud-pill" id="cam-mode-pill">Auto Top-Down</span>
-          <button type="button" class="hud-pill actionable" id="auto-cam-btn" hidden>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-              <polyline points="3 3 3 8 8 8" />
-            </svg>
-            Reset Auto
-          </button>
+          <button type="button" class="hud-pill actionable" id="auto-cam-btn" hidden>&#x21BA; Reset Auto</button>
         </div>
         <span class="hud-pill moving-badge" id="moving-pill" hidden>MOVING</span>
-      </div>
-      <div class="stage-overlay-bottom">
-        <div class="stage-hint" id="stage-hint">Drag to inspect &bull; Double-tap for Auto</div>
-        <div class="lowest-tag" id="lowest-tag">Within &plusmn;0.5&deg; Dead-Zone</div>
       </div>
       <div class="webgl-fallback" id="webgl-fallback" hidden>
         WebGL is unavailable on this browser; numeric level telemetry remains active below.
@@ -888,6 +781,23 @@
           this.addQuad(p010, p011, p111, p110, color, alpha, spec); // +Y Top
           this.addQuad(p001, p000, p100, p101, color, alpha, spec); // -Y Bottom
         }
+
+        // Horizontal ring in XZ plane at height y
+        addRing(rIn, rOut, segs, y, color, alpha) {
+          for (let i = 0; i < segs; i++) {
+            const a0 = (i / segs) * Math.PI * 2;
+            const a1 = ((i + 1) / segs) * Math.PI * 2;
+            const c0 = Math.cos(a0), s0 = Math.sin(a0);
+            const c1 = Math.cos(a1), s1 = Math.sin(a1);
+            this.addDoubleQuad(
+              [rIn * c0, y, rIn * s0],
+              [rOut * c0, y, rOut * s0],
+              [rOut * c1, y, rOut * s1],
+              [rIn * c1, y, rIn * s1],
+              color, alpha, 0.0
+            );
+          }
+        }
       }
 
       // Parse binary glTF 2.0 (.glb) with EXT_meshopt_compression + KHR_mesh_quantization
@@ -939,6 +849,15 @@
         const linToSrgb = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
         const typeCounts = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
 
+        const accTypes = {
+          5126: [4, 'getFloat32', 0],
+          5125: [4, 'getUint32', 0],
+          5123: [2, 'getUint16', 65535],
+          5122: [2, 'getInt16', 32767],
+          5121: [1, 'getUint8', 255],
+          5120: [1, 'getInt8', 127]
+        };
+
         function readAccessor(accIdx) {
           const acc = gltf.accessors[accIdx];
           const bv = bvs[acc.bufferView];
@@ -946,7 +865,7 @@
           const nComp = typeCounts[acc.type] || 1;
           const base = view.base + (acc.byteOffset || 0);
           const ct = acc.componentType;
-          const compBytes = ct === 5126 || ct === 5125 ? 4 : (ct === 5123 || ct === 5122 ? 2 : 1);
+          const [compBytes, method, normScale] = accTypes[ct] || [1, 'getUint8', 0];
           const stride = bv.byteStride || (nComp * compBytes);
           const norm = !!acc.normalized;
           const out = (ct === 5126 || norm)
@@ -955,14 +874,8 @@
           for (let i = 0; i < acc.count; i++) {
             const p = base + i * stride;
             for (let k = 0; k < nComp; k++) {
-              const q = p + k * compBytes;
-              let v = 0;
-              if (ct === 5126) v = view.dv.getFloat32(q, true);
-              else if (ct === 5123) { v = view.dv.getUint16(q, true); if (norm) v /= 65535.0; }
-              else if (ct === 5122) { v = view.dv.getInt16(q, true); if (norm) v = Math.max(v / 32767.0, -1.0); }
-              else if (ct === 5125) v = view.dv.getUint32(q, true);
-              else if (ct === 5121) { v = view.dv.getUint8(q); if (norm) v /= 255.0; }
-              else if (ct === 5120) { v = view.dv.getInt8(q); if (norm) v = Math.max(v / 127.0, -1.0); }
+              let v = view.dv[method](p + k * compBytes, true);
+              if (norm && normScale) v = Math.max(v / normScale, -1);
               out[i * nComp + k] = v;
             }
           }
@@ -1066,27 +979,9 @@
         const m = new MeshBuilder();
         const ringCol = [1.0, 1.0, 1.0]; // Tinted via uTintColor uniform!
 
-        function addRing(radius, thick, alpha) {
-          const segs = 72;
-          const rIn = radius - thick * 0.5, rOut = radius + thick * 0.5;
-          for (let i = 0; i < segs; i++) {
-            const a0 = (i / segs) * Math.PI * 2;
-            const a1 = ((i + 1) / segs) * Math.PI * 2;
-            const c0 = Math.cos(a0), s0 = Math.sin(a0);
-            const c1 = Math.cos(a1), s1 = Math.sin(a1);
-            m.addDoubleQuad(
-              [rIn * c0, 0, rIn * s0],
-              [rOut * c0, 0, rOut * s0],
-              [rOut * c1, 0, rOut * s1],
-              [rIn * c1, 0, rIn * s1],
-              ringCol, alpha, 0.0
-            );
-          }
-        }
-
-        addRing(2.15, 0.025, 0.28);
-        addRing(3.35, 0.030, 0.42);
-        addRing(4.35, 0.048, 0.78);
+        m.addRing(2.15 - 0.0125, 2.15 + 0.0125, 72, 0, ringCol, 0.28);
+        m.addRing(3.35 - 0.015, 3.35 + 0.015, 72, 0, ringCol, 0.42);
+        m.addRing(4.35 - 0.024, 4.35 + 0.024, 72, 0, ringCol, 0.78);
 
         // Symmetrical cardinal tick marks on Left (-X), Rear (+Z), and Right (+X) sides of outer ring
         for (const ang of [0, Math.PI * 0.5, Math.PI]) {
@@ -1113,21 +1008,7 @@
       function buildBeaconMesh() {
         const m = new MeshBuilder();
         const col = [1.0, 1.0, 1.0];
-        const segs = 36;
-        const rIn = 0.48, rOut = 0.66;
-        for (let i = 0; i < segs; i++) {
-          const a0 = (i / segs) * Math.PI * 2;
-          const a1 = ((i + 1) / segs) * Math.PI * 2;
-          const c0 = Math.cos(a0), s0 = Math.sin(a0);
-          const c1 = Math.cos(a1), s1 = Math.sin(a1);
-          m.addDoubleQuad(
-            [rIn * c0, 0.01, rIn * s0],
-            [rOut * c0, 0.01, rOut * s0],
-            [rOut * c1, 0.01, rOut * s1],
-            [rIn * c1, 0.01, rIn * s1],
-            col, 0.95, 0.0
-          );
-        }
+        m.addRing(0.48, 0.66, 36, 0.01, col, 0.95);
         // Unit-height vertical prism from y=0 to y=1 at origin (scaled dynamically)
         m.addBox(-0.045, 0.045, 0, 1, -0.045, 0.045, col, 0.82, 0.1);
         return m;
@@ -1136,30 +1017,17 @@
       // Build outward-emanating sonar pulse ring
       function buildPulseRingMesh() {
         const m = new MeshBuilder();
-        const col = [1.0, 1.0, 1.0];
-        const segs = 40;
-        const rIn = 0.60, rOut = 0.70;
-        for (let i = 0; i < segs; i++) {
-          const a0 = (i / segs) * Math.PI * 2;
-          const a1 = ((i + 1) / segs) * Math.PI * 2;
-          const c0 = Math.cos(a0), s0 = Math.sin(a0);
-          const c1 = Math.cos(a1), s1 = Math.sin(a1);
-          m.addDoubleQuad(
-            [rIn * c0, 0.015, rIn * s0],
-            [rOut * c0, 0.015, rOut * s0],
-            [rOut * c1, 0.015, rOut * s1],
-            [rIn * c1, 0.015, rIn * s1],
-            col, 1.0, 0.0
-          );
-        }
+        m.addRing(0.60, 0.70, 40, 0.015, [1.0, 1.0, 1.0], 1.0);
         return m;
       }
 
       // =========================================================================
       // WebGL1 Renderer Setup (Main Stage + Offscreen Mini Profile Renderer)
       // =========================================================================
-      const canvas = document.getElementById('van-canvas');
-      const fallbackEl = document.getElementById('webgl-fallback');
+      const $ = (id) => document.getElementById(id);
+      const vibrate = (ms) => { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (_) {} };
+      const canvas = $('van-canvas');
+      const fallbackEl = $('webgl-fallback');
       const miniGlCanvas = document.createElement('canvas');
 
       const VS_SRC = `
@@ -1361,31 +1229,30 @@
       // Application State & DOM Cache
       // =========================================================================
       const el = {
-        connPill: document.getElementById('conn-pill'),
-        connLabel: document.getElementById('conn-label'),
-        tiltExagBtn: document.getElementById('tilt-exag-btn'),
-        tiltExagVal: document.getElementById('tilt-exag-val'),
-        camModePill: document.getElementById('cam-mode-pill'),
-        autoCamBtn: document.getElementById('auto-cam-btn'),
-        movingPill: document.getElementById('moving-pill'),
-        lowestTag: document.getElementById('lowest-tag'),
-        wheelDims: document.getElementById('wheel-dims'),
-        pitchVal: document.getElementById('pitch-val'),
-        rollVal: document.getElementById('roll-val'),
-        pitchCanvas: document.getElementById('pitch-canvas'),
-        rollCanvas: document.getElementById('roll-canvas'),
+        connPill: $('conn-pill'),
+        connLabel: $('conn-label'),
+        tiltExagBtn: $('tilt-exag-btn'),
+        tiltExagVal: $('tilt-exag-val'),
+        camModePill: $('cam-mode-pill'),
+        autoCamBtn: $('auto-cam-btn'),
+        movingPill: $('moving-pill'),
+        wheelDims: $('wheel-dims'),
+        pitchVal: $('pitch-val'),
+        rollVal: $('roll-val'),
+        pitchCanvas: $('pitch-canvas'),
+        rollCanvas: $('roll-canvas'),
         wheels: {
-          fl: { box: document.getElementById('wheel-fl'), val: document.getElementById('lift-fl'), x: -0.885, z: -2.23, name: 'Front-Driver' },
-          fr: { box: document.getElementById('wheel-fr'), val: document.getElementById('lift-fr'), x:  0.885, z: -2.23, name: 'Front-Pass' },
-          rl: { box: document.getElementById('wheel-rl'), val: document.getElementById('lift-rl'), x: -0.885, z:  1.81, name: 'Rear-Driver' },
-          rr: { box: document.getElementById('wheel-rr'), val: document.getElementById('lift-rr'), x:  0.885, z:  1.81, name: 'Rear-Pass' }
+          fl: { box: $('wheel-fl'), val: $('lift-fl'), x: -0.885, z: -2.23, name: 'Front-Driver' },
+          fr: { box: $('wheel-fr'), val: $('lift-fr'), x:  0.885, z: -2.23, name: 'Front-Pass' },
+          rl: { box: $('wheel-rl'), val: $('lift-rl'), x: -0.885, z:  1.81, name: 'Rear-Driver' },
+          rr: { box: $('wheel-rr'), val: $('lift-rr'), x:  0.885, z:  1.81, name: 'Rear-Pass' }
         },
-        demoPanel: document.getElementById('demo-panel'),
-        demoPitch: document.getElementById('demo-pitch'),
-        demoRoll: document.getElementById('demo-roll'),
-        demoPitchOut: document.getElementById('demo-pitch-out'),
-        demoRollOut: document.getElementById('demo-roll-out'),
-        demoMovingBtn: document.getElementById('demo-moving-btn')
+        demoPanel: $('demo-panel'),
+        demoPitch: $('demo-pitch'),
+        demoRoll: $('demo-roll'),
+        demoPitchOut: $('demo-pitch-out'),
+        demoRollOut: $('demo-roll-out'),
+        demoMovingBtn: $('demo-moving-btn')
       };
 
       const state = {
@@ -1403,8 +1270,7 @@
         camElev: 84 * DEG2RAD,
         camDist: 10.6,
         userZoomScale: 1.0,
-        lowestKeys: [],
-        maxLiftIn: 0
+        lowestKeys: []
       };
 
       if (isDemo && Number.isNaN(state.pitch)) state.pitch = 1.1;
@@ -1443,7 +1309,6 @@
         if (Number.isNaN(p) || Number.isNaN(r)) {
           el.pitchVal.textContent = '--.-°';
           el.rollVal.textContent = '--.-°';
-          el.lowestTag.textContent = 'Connecting...';
           return;
         }
 
@@ -1463,19 +1328,15 @@
         // Compute physical 4-wheel lift in inches (1x scale)
         const wbIn = state.wheelbaseIn || DEFAULT_WHEELBASE_IN;
         const trIn = state.trackWidthIn || DEFAULT_TRACK_WIDTH_IN;
-        if (el.wheelDims) {
-          const fmtDim = (v) => Number.isInteger(v) ? String(v) : v.toFixed(1);
-          el.wheelDims.textContent = `${fmtDim(wbIn)}″ × ${fmtDim(trIn)}″`;
-        }
-        const halfWbIn = wbIn * 0.5;
-        const halfTrIn = trIn * 0.5;
-        const pRad = p * DEG2RAD;
-        const rRad = r * DEG2RAD;
+        const fmtDim = (v) => Number.isInteger(v) ? String(v) : v.toFixed(1);
+        el.wheelDims.textContent = `${fmtDim(wbIn)}″ × ${fmtDim(trIn)}″`;
+        const halfWbSinP = wbIn * 0.5 * Math.sin(p * DEG2RAD);
+        const halfTrSinR = trIn * 0.5 * Math.sin(r * DEG2RAD);
         const heights = {
-          fl:  halfTrIn * Math.sin(rRad) + halfWbIn * Math.sin(pRad),
-          fr: -halfTrIn * Math.sin(rRad) + halfWbIn * Math.sin(pRad),
-          rl:  halfTrIn * Math.sin(rRad) - halfWbIn * Math.sin(pRad),
-          rr: -halfTrIn * Math.sin(rRad) - halfWbIn * Math.sin(pRad)
+          fl:  halfTrSinR + halfWbSinP,
+          fr: -halfTrSinR + halfWbSinP,
+          rl:  halfTrSinR - halfWbSinP,
+          rr: -halfTrSinR - halfWbSinP
         };
         const hMax = Math.max(heights.fl, heights.fr, heights.rl, heights.rr);
 
@@ -1486,13 +1347,8 @@
           lifts[key] = lift;
           if (lift > maxLift) maxLift = lift;
           const cell = el.wheels[key];
-          cell.box.classList.remove('lowest', 'severe', 'zero');
-          if (lift < 0.25) {
-            cell.val.textContent = '0.0″';
-            cell.box.classList.add('zero');
-          } else {
-            cell.val.textContent = '+' + lift.toFixed(1) + '″';
-          }
+          cell.box.classList.remove('lowest', 'severe');
+          cell.val.textContent = lift < 0.25 ? '0.0″' : `+${lift.toFixed(1)}″`;
         }
 
         const TIE_THRESHOLD_IN = 0.25;
@@ -1500,22 +1356,11 @@
           ? ['fl', 'fr', 'rl', 'rr'].filter((k) => maxLift - lifts[k] <= TIE_THRESHOLD_IN)
           : [];
         state.lowestKeys = lowestKeys;
-        state.maxLiftIn = maxLift;
 
-        const lowLabel = formatLowestLabel(lowestKeys);
-        if (lowestKeys.length > 0) {
-          for (const key of lowestKeys) {
-            const lowCell = el.wheels[key];
-            lowCell.box.classList.add('lowest');
-            if (maxTilt > 3.0) lowCell.box.classList.add('severe');
-          }
-          el.lowestTag.textContent = `Lowest: ${lowLabel} (+${maxLift.toFixed(1)}″)`;
-        } else {
-          el.lowestTag.textContent = 'Level Dead-Zone (±0.5°) · Top-Down';
-        }
-
-        if (maxTilt <= 1.0 && lowestKeys.length > 0) {
-          el.lowestTag.textContent = `Within ±1.0° · ${lowLabel} (+${maxLift.toFixed(1)}″)`;
+        for (const key of lowestKeys) {
+          const cl = el.wheels[key].box.classList;
+          cl.add('lowest');
+          if (maxTilt > FULL_TILT_DEG) cl.add('severe');
         }
       }
 
@@ -1634,6 +1479,15 @@
         targetCtx.restore();
       }
 
+      const IDENT_MAT = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+      const reducedMotionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+      const mScaleTranslate = (sx, sy, sz, t) => new Float32Array([
+        sx, 0, 0, 0,
+        0, sy, 0, 0,
+        0, 0, sz, 0,
+        t[0], t[1], t[2], 1
+      ]);
+
       function renderFrame(now) {
         const dt = clamp((now - lastTime) * 0.001, 0.001, 0.1);
         lastTime = now;
@@ -1656,11 +1510,10 @@
         const tanHalfX = Math.tan(halfFovY) * size.aspect;
         const sinHalfX = tanHalfX / Math.hypot(1, tanHalfX);
         const fitRadius = lerp(5.05, 3.65, tTilt);
-        const framedDist = fitRadius / Math.min(sinHalfY, sinHalfX);
+        const targetDist = (fitRadius / Math.min(sinHalfY, sinHalfX)) * state.userZoomScale;
 
         if (state.cameraMode === 'auto') {
           const targetElev = lerp(CAM_TOP_DOWN_ELEV_DEG * DEG2RAD, CAM_MIN_TILT_ELEV_DEG * DEG2RAD, tTilt);
-          const targetDist = framedDist * state.userZoomScale;
           let targetAz = 0;
           if (tiltMag > DEADZONE_DEG) {
             const absP = Math.abs(state.smoothPitch);
@@ -1677,12 +1530,7 @@
           state.camAz   = wrapAngle(state.camAz + wrapAngle(targetAz - state.camAz) * camAlpha);
           state.camElev = lerp(state.camElev, targetElev, camAlpha);
           state.camDist = lerp(state.camDist, targetDist, camAlpha);
-        } else {
-          const targetDist = framedDist * state.userZoomScale;
-          state.camDist = lerp(state.camDist, targetDist, 1 - Math.exp(-dt / 0.25));
-        }
 
-        if (state.cameraMode === 'auto') {
           if (tiltMag <= DEADZONE_DEG) {
             el.camModePill.textContent = 'Auto Top-Down';
           } else if (state.lowestKeys.length > 0) {
@@ -1690,6 +1538,7 @@
           }
           el.autoCamBtn.hidden = true;
         } else {
+          state.camDist = lerp(state.camDist, targetDist, 1 - Math.exp(-dt / 0.25));
           el.camModePill.textContent = 'Manual Orbit';
           el.autoCamBtn.hidden = false;
         }
@@ -1716,7 +1565,6 @@
 
           gl.uniform3fv(mainCtx.uniforms.camPos, eye);
 
-          const mIdent = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
           lastCam = { eye, view, aspect: size.aspect, mVan };
           let mVanDraw = mVan;
           if (activeHonk || now < honkUntil) {
@@ -1737,11 +1585,11 @@
           // 3. Stationary true-level reference reticle at y = 0
           const maxTilt = Math.max(Math.abs(state.smoothPitch), Math.abs(state.smoothRoll));
           const gridSev = severityFor(Number.isNaN(state.pitch) ? 0 : maxTilt);
-          mainCtx.drawMesh(meshes.grid, vp, mIdent, gridSev.vec, true, false, false);
+          mainCtx.drawMesh(meshes.grid, vp, IDENT_MAT, gridSev.vec, true, false, false);
 
           // 4. Lowest corner(s) pulsing beacon, vertical lift column & outward sonar ripples
           if (!Number.isNaN(state.pitch) && state.lowestKeys.length > 0 && tiltMag > DEADZONE_DEG) {
-            const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const reducedMotion = reducedMotionQuery?.matches;
             const PULSE_MS = 1000;
             const beat = (now / PULSE_MS) % 1;
             const pulse = reducedMotion ? 1.0 : (0.92 - 0.08 * Math.cos(beat * Math.PI * 2));
@@ -1752,26 +1600,14 @@
               const w = el.wheels[key];
               const worldCorner = transformPoint(mVan, w.x, 0, w.z);
               const drop = Math.max(0.06, -worldCorner[1]);
-              const mBeacon = new Float32Array([
-                pulse, 0, 0, 0,
-                0, drop, 0, 0,
-                0, 0, pulse, 0,
-                worldCorner[0], worldCorner[1], worldCorner[2], 1
-              ]);
+              const mBeacon = mScaleTranslate(pulse, drop, pulse, worldCorner);
               mainCtx.drawMesh(meshes.beacon, mat4Mul(vp, mBeacon), mBeacon, gridSev.vec, true, false, false, 1.0);
 
               for (const t of phases) {
                 const ease = t * t * (3 - 2 * t);
                 const ringScale = lerp(0.84, 3.0, ease);
-                const fadeIn = smoothstep(0.0, 0.08, t);
-                const fadeOut = (1 - t) * (1 - t);
-                const ringAlpha = fadeIn * fadeOut * 0.85;
-                const mRing = new Float32Array([
-                  ringScale, 0, 0, 0,
-                  0, 1, 0, 0,
-                  0, 0, ringScale, 0,
-                  worldCorner[0], worldCorner[1], worldCorner[2], 1
-                ]);
+                const ringAlpha = smoothstep(0.0, 0.08, t) * (1 - t) * (1 - t) * 0.85;
+                const mRing = mScaleTranslate(ringScale, 1, ringScale, worldCorner);
                 mainCtx.drawMesh(meshes.pulseRing, mat4Mul(vp, mRing), mRing, gridSev.vec, true, false, false, ringAlpha);
               }
             }
@@ -1823,7 +1659,7 @@
           return;
         }
         honkUntil = performance.now() + (durationMs || 180);
-        if (navigator.vibrate) try { navigator.vibrate(18); } catch (_) {}
+        vibrate(18);
         const ctx = unlockAudio();
         if (!ctx) return;
         const t = ctx.currentTime;
@@ -1961,13 +1797,12 @@
       });
 
       const preventTouchDefault = (e) => e.preventDefault();
-      canvas.addEventListener('touchstart', preventTouchDefault, { passive: false });
-      canvas.addEventListener('touchmove', preventTouchDefault, { passive: false });
-      canvas.addEventListener('touchend', preventTouchDefault, { passive: false });
-      canvas.addEventListener('gesturestart', preventTouchDefault, { passive: false });
-      canvas.addEventListener('gesturechange', preventTouchDefault, { passive: false });
-      canvas.addEventListener('contextmenu', preventTouchDefault);
-      canvas.addEventListener('selectstart', preventTouchDefault);
+      for (const ev of ['touchstart', 'touchmove', 'touchend', 'gesturestart', 'gesturechange']) {
+        canvas.addEventListener(ev, preventTouchDefault, { passive: false });
+      }
+      for (const ev of ['contextmenu', 'selectstart']) {
+        canvas.addEventListener(ev, preventTouchDefault);
+      }
 
       const endPointer = (e) => {
         clearTimeout(holdTimer);
@@ -2005,7 +1840,7 @@
       function resetAutoCamera() {
         state.cameraMode = 'auto';
         state.userZoomScale = 1.0;
-        if (navigator.vibrate) try { navigator.vibrate(10); } catch (_) {}
+        vibrate(10);
       }
 
       canvas.addEventListener('dblclick', resetAutoCamera);
@@ -2016,23 +1851,12 @@
         state.tiltExaggeration = isHigh ? EXAGGERATION_LOW : EXAGGERATION_HIGH;
         el.tiltExagVal.textContent = `${state.tiltExaggeration}\u00d7`;
         el.tiltExagBtn.setAttribute('aria-pressed', String(!isHigh));
-        if (navigator.vibrate) try { navigator.vibrate(8); } catch (_) {}
+        vibrate(8);
       });
 
-      // =========================================================================
-      // Brand Version Toggle
-      // =========================================================================
-      const brandBtn = document.getElementById('brand-btn');
-      const toggleBrandVersion = () => {
-        brandBtn.classList.toggle('show-version');
-        if (navigator.vibrate) try { navigator.vibrate(8); } catch (_) {}
-      };
-      brandBtn.addEventListener('click', toggleBrandVersion);
-      brandBtn.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          toggleBrandVersion();
-        }
+      $('brand-title').addEventListener('click', () => {
+        $('version-pill').hidden = !$('version-pill').hidden;
+        vibrate(8);
       });
 
       // =========================================================================
@@ -2051,16 +1875,13 @@
           updateTelemetryUI();
         };
 
-        el.demoPitch.addEventListener('input', () => {
-          state.pitch = parseFloat(el.demoPitch.value);
-          el.demoPitchOut.textContent = fmtDeg(state.pitch);
-          updateTelemetryUI();
-        });
-        el.demoRoll.addEventListener('input', () => {
-          state.roll = parseFloat(el.demoRoll.value);
-          el.demoRollOut.textContent = fmtDeg(state.roll);
-          updateTelemetryUI();
-        });
+        for (const [key, input, out] of [['pitch', el.demoPitch, el.demoPitchOut], ['roll', el.demoRoll, el.demoRollOut]]) {
+          input.addEventListener('input', () => {
+            state[key] = parseFloat(input.value);
+            out.textContent = fmtDeg(state[key]);
+            updateTelemetryUI();
+          });
+        }
 
         document.querySelectorAll('.demo-btn[data-p]').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -2136,30 +1957,22 @@
         }
         if (!data || !data.id) return;
 
-        if (data.id === 'sensor/Van Pitch' || data.id === 'sensor-van_pitch') {
-          const val = parseFloat(data.value);
-          state.pitch = Number.isNaN(val) ? NaN : val;
-          updateTelemetryUI();
-        } else if (data.id === 'sensor/Van Roll' || data.id === 'sensor-van_roll') {
-          const val = parseFloat(data.value);
-          state.roll = Number.isNaN(val) ? NaN : val;
-          updateTelemetryUI();
-        } else if (data.id === 'binary_sensor/Van Moving' || data.id === 'binary_sensor-van_moving') {
+        const id = data.id;
+        const val = parseFloat(data.value);
+        if (id === 'sensor/Van Pitch' || id === 'sensor-van_pitch') {
+          state.pitch = val;
+        } else if (id === 'sensor/Van Roll' || id === 'sensor-van_roll') {
+          state.roll = val;
+        } else if (id === 'binary_sensor/Van Moving' || id === 'binary_sensor-van_moving') {
           state.moving = Boolean(data.value);
-          updateTelemetryUI();
-        } else if (data.id === 'number/Wheelbase' || data.id === 'number-wheelbase') {
-          const val = parseFloat(data.value);
-          if (Number.isFinite(val) && val > 0) {
-            state.wheelbaseIn = val;
-            updateTelemetryUI();
-          }
-        } else if (data.id === 'number/Track Width' || data.id === 'number-track_width') {
-          const val = parseFloat(data.value);
-          if (Number.isFinite(val) && val > 0) {
-            state.trackWidthIn = val;
-            updateTelemetryUI();
-          }
+        } else if ((id === 'number/Wheelbase' || id === 'number-wheelbase') && Number.isFinite(val) && val > 0) {
+          state.wheelbaseIn = val;
+        } else if ((id === 'number/Track Width' || id === 'number-track_width') && Number.isFinite(val) && val > 0) {
+          state.trackWidthIn = val;
+        } else {
+          return;
         }
+        updateTelemetryUI();
       }
 
       function connectSSE() {
@@ -2203,14 +2016,23 @@
         }
       }
 
+      function cancelHonk() {
+        clearTimeout(holdTimer);
+        clearSeq();
+        stopHonk();
+      }
+
+      function resumeSession(forceConnect = false) {
+        if (document.visibilityState !== 'visible') return;
+        if (!isDemo && (forceConnect || !sseSource)) connectSSE();
+        requestWakeLock();
+      }
+
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
-          if (!isDemo) connectSSE();
-          requestWakeLock();
+          resumeSession(true);
         } else {
-          clearTimeout(holdTimer);
-          clearSeq();
-          stopHonk();
+          cancelHonk();
           if (!isDemo) {
             closeSSE();
             setConnState('warn', 'Paused');
@@ -2220,24 +2042,13 @@
       });
 
       window.addEventListener('pagehide', () => {
-        clearTimeout(holdTimer);
-        clearSeq();
-        stopHonk();
+        cancelHonk();
         if (!isDemo) closeSSE();
         releaseWakeLock();
       });
 
-      window.addEventListener('pageshow', () => {
-        if (document.visibilityState === 'visible') {
-          if (!isDemo && !sseSource) connectSSE();
-          requestWakeLock();
-        }
-      });
-
-      if (!isDemo && document.visibilityState === 'visible') {
-        connectSSE();
-        requestWakeLock();
-      }
+      window.addEventListener('pageshow', () => resumeSession());
+      resumeSession(true);
     })();
   </script>
 </body>
