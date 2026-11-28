@@ -1194,8 +1194,8 @@
       function buildBeaconMesh() {
         const m = new MeshBuilder();
         const col = [1.0, 1.0, 1.0];
-        const segs = 32;
-        const rIn = 0.44, rOut = 0.58;
+        const segs = 36;
+        const rIn = 0.48, rOut = 0.66;
         for (let i = 0; i < segs; i++) {
           const a0 = (i / segs) * Math.PI * 2;
           const a1 = ((i + 1) / segs) * Math.PI * 2;
@@ -1206,11 +1206,33 @@
             [rOut * c0, 0.01, rOut * s0],
             [rOut * c1, 0.01, rOut * s1],
             [rIn * c1, 0.01, rIn * s1],
-            col, 0.85, 0.0
+            col, 0.95, 0.0
           );
         }
         // Unit-height vertical prism from y=0 to y=1 at origin (scaled dynamically)
-        m.addBox(-0.045, 0.045, 0, 1, -0.045, 0.045, col, 0.78, 0.1);
+        m.addBox(-0.045, 0.045, 0, 1, -0.045, 0.045, col, 0.82, 0.1);
+        return m;
+      }
+
+      // Build outward-emanating sonar pulse ring
+      function buildPulseRingMesh() {
+        const m = new MeshBuilder();
+        const col = [1.0, 1.0, 1.0];
+        const segs = 40;
+        const rIn = 0.60, rOut = 0.70;
+        for (let i = 0; i < segs; i++) {
+          const a0 = (i / segs) * Math.PI * 2;
+          const a1 = ((i + 1) / segs) * Math.PI * 2;
+          const c0 = Math.cos(a0), s0 = Math.sin(a0);
+          const c1 = Math.cos(a1), s1 = Math.sin(a1);
+          m.addDoubleQuad(
+            [rIn * c0, 0.015, rIn * s0],
+            [rOut * c0, 0.015, rOut * s0],
+            [rOut * c1, 0.015, rOut * s1],
+            [rIn * c1, 0.015, rIn * s1],
+            col, 1.0, 0.0
+          );
+        }
         return m;
       }
 
@@ -1259,11 +1281,12 @@
         uniform vec3 uCamPos;
         uniform vec3 uTint;
         uniform float uUnlit;
+        uniform float uAlphaScale;
 
         void main() {
           vec3 baseCol = vCol * uTint;
           if (uUnlit > 0.5) {
-            gl_FragColor = vec4(baseCol, vAlpha);
+            gl_FragColor = vec4(baseCol, vAlpha * uAlphaScale);
             return;
           }
           vec3 N = normalize(vNorm);
@@ -1281,7 +1304,7 @@
 
           float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0) * vSpec * 0.25;
           vec3 lit = baseCol * (hemi + diff1 + diff2) + vec3(0.88, 0.94, 1.0) * (spec + fresnel);
-          gl_FragColor = vec4(lit, vAlpha);
+          gl_FragColor = vec4(lit, vAlpha * uAlphaScale);
         }
       `;
 
@@ -1329,7 +1352,8 @@
           model: ctx.getUniformLocation(prog, 'uModel'),
           camPos: ctx.getUniformLocation(prog, 'uCamPos'),
           tint: ctx.getUniformLocation(prog, 'uTint'),
-          unlit: ctx.getUniformLocation(prog, 'uUnlit')
+          unlit: ctx.getUniformLocation(prog, 'uUnlit'),
+          alphaScale: ctx.getUniformLocation(prog, 'uAlphaScale')
         };
 
         const uploadMesh = (builder) => {
@@ -1355,7 +1379,7 @@
           };
         };
 
-        const drawMesh = (mesh, mvp, model, tint, unlit, cull = true, depthWrite = true) => {
+        const drawMesh = (mesh, mvp, model, tint, unlit, cull = true, depthWrite = true, alphaScale = 1.0) => {
           if (cull) ctx.enable(ctx.CULL_FACE);
           else ctx.disable(ctx.CULL_FACE);
           ctx.depthMask(depthWrite);
@@ -1364,6 +1388,7 @@
           ctx.uniformMatrix4fv(uniforms.model, false, model);
           ctx.uniform3fv(uniforms.tint, tint);
           ctx.uniform1f(uniforms.unlit, unlit ? 1.0 : 0.0);
+          ctx.uniform1f(uniforms.alphaScale, alphaScale);
 
           const bindAttr = (buf, loc, size) => {
             ctx.bindBuffer(ctx.ARRAY_BUFFER, buf);
@@ -1395,7 +1420,8 @@
           van: null,
           deck: mainCtx.uploadMesh(buildTiltedDeckMesh()),
           grid: mainCtx.uploadMesh(buildLevelGridMesh()),
-          beacon: mainCtx.uploadMesh(buildBeaconMesh())
+          beacon: mainCtx.uploadMesh(buildBeaconMesh()),
+          pulseRing: mainCtx.uploadMesh(buildPulseRingMesh())
         };
         fetch('ProMaster_2015_White_meshopt.glb')
           .then((r) => {
@@ -1460,7 +1486,7 @@
         camElev: 84 * DEG2RAD,
         camDist: 10.6,
         userZoomScale: 1.0,
-        lowestKey: null,
+        lowestKeys: [],
         maxLiftIn: 0
       };
 
@@ -1477,6 +1503,19 @@
         if (a <= 1.0) return { hex: '#10E79D', rgb: '16, 231, 157', vec: [0.06, 0.91, 0.62] };
         if (a <= 3.0) return { hex: '#F59E0B', rgb: '245, 158, 11', vec: [0.96, 0.62, 0.04] };
         return               { hex: '#EF4444', rgb: '239, 68, 68',  vec: [0.94, 0.27, 0.27] };
+      }
+
+      function formatLowestLabel(keys) {
+        if (!keys || keys.length === 0) return '';
+        if (keys.length === 1) return el.wheels[keys[0]].name;
+        if (keys.length === 2) {
+          const has = (k) => keys.includes(k);
+          if (has('fl') && has('fr')) return 'Front';
+          if (has('rl') && has('rr')) return 'Rear';
+          if (has('fl') && has('rl')) return 'Driver Side';
+          if (has('fr') && has('rr')) return 'Pass. Side';
+        }
+        return keys.map((k) => el.wheels[k].name).join(' & ');
       }
 
       function updateTelemetryUI() {
@@ -1525,14 +1564,12 @@
         };
         const hMax = Math.max(heights.fl, heights.fr, heights.rl, heights.rr);
 
-        let lowestKey = 'fl';
+        const lifts = {};
         let maxLift = -1;
         for (const key of ['fl', 'fr', 'rl', 'rr']) {
           const lift = Math.max(0, hMax - heights[key]);
-          if (lift > maxLift) {
-            maxLift = lift;
-            lowestKey = key;
-          }
+          lifts[key] = lift;
+          if (lift > maxLift) maxLift = lift;
           const cell = el.wheels[key];
           cell.box.classList.remove('lowest', 'severe', 'zero');
           if (lift < 0.25) {
@@ -1543,14 +1580,21 @@
           }
         }
 
-        state.lowestKey = maxTilt > DEADZONE_DEG ? lowestKey : null;
+        const TIE_THRESHOLD_IN = 0.25;
+        const lowestKeys = maxTilt > DEADZONE_DEG
+          ? ['fl', 'fr', 'rl', 'rr'].filter((k) => maxLift - lifts[k] <= TIE_THRESHOLD_IN)
+          : [];
+        state.lowestKeys = lowestKeys;
         state.maxLiftIn = maxLift;
 
-        if (maxTilt > DEADZONE_DEG) {
-          const lowCell = el.wheels[lowestKey];
-          lowCell.box.classList.add('lowest');
-          if (maxTilt > 3.0) lowCell.box.classList.add('severe');
-          el.lowestTag.textContent = `Lowest: ${lowCell.name} (+${maxLift.toFixed(1)}″)`;
+        const lowLabel = formatLowestLabel(lowestKeys);
+        if (lowestKeys.length > 0) {
+          for (const key of lowestKeys) {
+            const lowCell = el.wheels[key];
+            lowCell.box.classList.add('lowest');
+            if (maxTilt > 3.0) lowCell.box.classList.add('severe');
+          }
+          el.lowestTag.textContent = `Lowest: ${lowLabel} (+${maxLift.toFixed(1)}″)`;
         } else {
           el.lowestTag.textContent = 'Level Dead-Zone (±0.5°) · Top-Down';
         }
@@ -1558,13 +1602,12 @@
         if (maxTilt <= 1.0) {
           el.statusTitle.textContent = 'Level';
           el.statusSub.textContent = 'Within ±1.0° — Ready for camp';
-          if (maxTilt > DEADZONE_DEG) {
-            el.lowestTag.textContent = `Within ±1.0° · ${el.wheels[lowestKey].name} (+${maxLift.toFixed(1)}″)`;
+          if (lowestKeys.length > 0) {
+            el.lowestTag.textContent = `Within ±1.0° · ${lowLabel} (+${maxLift.toFixed(1)}″)`;
           }
         } else {
           el.statusTitle.textContent = maxTilt <= 3.0 ? 'Adjust Level' : 'Off Level';
-          const lowName = el.wheels[lowestKey].name;
-          el.statusSub.textContent = `Raise ${lowName} ${maxLift.toFixed(1)}″ to level`;
+          el.statusSub.textContent = `Raise ${lowLabel} ${maxLift.toFixed(1)}″ to level`;
         }
       }
 
@@ -1709,7 +1752,12 @@
           const targetDist = framedDist * state.userZoomScale;
           let targetAz = 0;
           if (tiltMag > DEADZONE_DEG) {
-            const rawAz = Math.atan2(state.smoothRoll, state.smoothPitch);
+            const absP = Math.abs(state.smoothPitch);
+            const absR = Math.abs(state.smoothRoll);
+            const sideSign = state.smoothRoll >= 0 ? 1 : -1;
+            const pitchEndBlend = smoothstep(DEADZONE_DEG * 0.5, DEADZONE_DEG + 0.5, -state.smoothPitch);
+            const azFromRear = Math.atan2(absP, absR);
+            const rawAz = sideSign * lerp(azFromRear, Math.PI - azFromRear, pitchEndBlend);
             const azBlend = smoothstep(DEADZONE_DEG, DEADZONE_DEG + 0.65, tiltMag);
             targetAz = wrapAngle(rawAz) * azBlend;
           }
@@ -1726,8 +1774,8 @@
         if (state.cameraMode === 'auto') {
           if (tiltMag <= DEADZONE_DEG) {
             el.camModePill.textContent = 'Auto Top-Down';
-          } else if (state.lowestKey) {
-            el.camModePill.textContent = `Auto · ${el.wheels[state.lowestKey].name}`;
+          } else if (state.lowestKeys.length > 0) {
+            el.camModePill.textContent = `Auto · ${formatLowestLabel(state.lowestKeys)}`;
           }
           el.autoCamBtn.hidden = true;
         } else {
@@ -1780,19 +1828,42 @@
           const gridSev = severityFor(Number.isNaN(state.pitch) ? 0 : maxTilt);
           mainCtx.drawMesh(meshes.grid, vp, mIdent, gridSev.vec, true, false, false);
 
-          // 4. Lowest corner pulsing beacon & vertical lift column to horizontal y = 0 plane
-          if (!Number.isNaN(state.pitch) && state.lowestKey && tiltMag > DEADZONE_DEG) {
-            const w = el.wheels[state.lowestKey];
-            const worldCorner = transformPoint(mVan, w.x, 0, w.z);
-            const drop = Math.max(0.06, -worldCorner[1]);
-            const pulse = 0.85 + 0.15 * Math.sin(now * 0.0055);
-            const mBeacon = new Float32Array([
-              pulse, 0, 0, 0,
-              0, drop, 0, 0,
-              0, 0, pulse, 0,
-              worldCorner[0], worldCorner[1], worldCorner[2], 1
-            ]);
-            mainCtx.drawMesh(meshes.beacon, mat4Mul(vp, mBeacon), mBeacon, gridSev.vec, true, false, false);
+          // 4. Lowest corner(s) pulsing beacon, vertical lift column & outward sonar ripples
+          if (!Number.isNaN(state.pitch) && state.lowestKeys.length > 0 && tiltMag > DEADZONE_DEG) {
+            const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const PULSE_MS = 1000;
+            const beat = (now / PULSE_MS) % 1;
+            const pulse = reducedMotion ? 1.0 : (0.92 - 0.08 * Math.cos(beat * Math.PI * 2));
+            const basePhase = (now / (PULSE_MS * 2)) % 1;
+            const phases = reducedMotion ? [0.28] : [basePhase, (basePhase + 0.5) % 1];
+
+            for (const key of state.lowestKeys) {
+              const w = el.wheels[key];
+              const worldCorner = transformPoint(mVan, w.x, 0, w.z);
+              const drop = Math.max(0.06, -worldCorner[1]);
+              const mBeacon = new Float32Array([
+                pulse, 0, 0, 0,
+                0, drop, 0, 0,
+                0, 0, pulse, 0,
+                worldCorner[0], worldCorner[1], worldCorner[2], 1
+              ]);
+              mainCtx.drawMesh(meshes.beacon, mat4Mul(vp, mBeacon), mBeacon, gridSev.vec, true, false, false, 1.0);
+
+              for (const t of phases) {
+                const ease = t * t * (3 - 2 * t);
+                const ringScale = lerp(0.84, 3.0, ease);
+                const fadeIn = smoothstep(0.0, 0.08, t);
+                const fadeOut = (1 - t) * (1 - t);
+                const ringAlpha = fadeIn * fadeOut * 0.85;
+                const mRing = new Float32Array([
+                  ringScale, 0, 0, 0,
+                  0, 1, 0, 0,
+                  0, 0, ringScale, 0,
+                  worldCorner[0], worldCorner[1], worldCorner[2], 1
+                ]);
+                mainCtx.drawMesh(meshes.pulseRing, mat4Mul(vp, mRing), mRing, gridSev.vec, true, false, false, ringAlpha);
+              }
+            }
           }
         }
 
