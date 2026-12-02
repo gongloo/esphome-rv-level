@@ -1185,7 +1185,7 @@
           beacon: mainCtx.uploadMesh(buildBeaconMesh()),
           pulseRing: mainCtx.uploadMesh(buildPulseRingMesh())
         };
-        fetch('ProMaster_2015_White_meshopt.glb')
+        fetch('rv_model.glb')
           .then((r) => {
             if (!r.ok) throw new Error('HTTP ' + r.status);
             return r.arrayBuffer();
@@ -1416,7 +1416,7 @@
         const center = transformPoint(mVan, 0, 1.25, 0);
         const eye = isPitch
           ? [center[0] + 10, center[1], center[2]]
-          : [center[0], center[1], center[2] - 10];
+          : [center[0], center[1], center[2] + 10];
         drawOffscreenVan(targetCtx, w, h, orthoHalfW, orthoHalfH, eye, center, [0, 1, 0], mVan);
 
         const cx = w * 0.5;
@@ -1611,7 +1611,7 @@
         const pSev = severityFor(Number.isNaN(state.pitch) ? 0 : state.smoothPitch);
         const rSev = severityFor(Number.isNaN(state.roll) ? 0 : state.smoothRoll);
         renderMiniProfile(el.pitchCanvas, pitch2d, true, mVan, visPitch, pSev.hex);
-        renderMiniProfile(el.rollCanvas, roll2d, false, mVan, visRoll, rSev.hex);
+        renderMiniProfile(el.rollCanvas, roll2d, false, mVan, -visRoll, rSev.hex);
         renderTopDownVan(mVan);
 
         requestAnimationFrame(renderFrame);

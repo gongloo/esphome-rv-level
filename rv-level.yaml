@@ -14,6 +14,7 @@ substitutions:
   motion_duration: "5s"
   default_wheelbase_in: "159.0"
   default_track_width_in: "71.0"
+  rv_model_file: "data/htdocs/ProMaster_2015_White_meshopt.glb"
 
 esphome:
   min_version: 2026.11.0
@@ -47,8 +48,8 @@ pwa_host:
             file: "data/htdocs/favicon.svg"
             url: "/favicon.svg"
           - id: web_level_van_model
-            file: "data/htdocs/ProMaster_2015_White_meshopt.glb"
-            url: "/ProMaster_2015_White_meshopt.glb"
+            file: ${rv_model_file}
+            url: "/rv_model.glb"
             content_type: "model/gltf-binary"
             strategy: stale_while_revalidate
       - source:

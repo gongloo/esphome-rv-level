@@ -152,6 +152,7 @@ esphome run your-device.yaml
 | `motion_duration` | `"5s"` | Hold duration before `Van Moving` clears |
 | `default_wheelbase_in` | `"159.0"` | Initial wheelbase in inches (adjustable at runtime) |
 | `default_track_width_in` | `"71.0"` | Initial track width in inches (adjustable at runtime) |
+| `rv_model_file` | `"data/htdocs/ProMaster_2015_White_meshopt.glb"` | Path to the `.glb` 3D RV model (relative to package or config dir, or absolute) |
 | `web_host_component_source` | `"github://gongloo/esphome-web-host@v3.0.1"` | External component source for `web_host` and `pwa_host` |
 
 ---
