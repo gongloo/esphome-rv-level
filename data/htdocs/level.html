@@ -428,7 +428,7 @@
     @container app (inline-size >= 760px) {
       .app-shell {
         grid-template-rows: auto minmax(0, 1fr);
-        grid-template-columns: minmax(0, 1fr) clamp(296px, 34cqi, 368px);
+        grid-template-columns: minmax(0, 1fr) clamp(350px, 38cqi, 480px);
         gap: 0.75rem;
       }
 
@@ -450,6 +450,36 @@
         overflow-y: auto;
         scrollbar-gutter: stable;
         overscroll-behavior: contain;
+        gap: 0.75rem;
+      }
+
+      .metric-card {
+        padding: 0.7rem 0.85rem;
+      }
+
+      .metric-val {
+        font-size: 1.3rem;
+      }
+
+      .mini-stage {
+        block-size: clamp(120px, 20dvh, 190px);
+      }
+
+      .wheels-card {
+        padding: 0.85rem 1rem;
+      }
+
+      .wheels-grid {
+        gap: 0.45rem 0.75rem;
+      }
+
+      #wheels-van-canvas {
+        inline-size: clamp(90px, 22cqi, 160px);
+        block-size: clamp(210px, 42dvh, 420px);
+      }
+
+      .wheel-lift {
+        font-size: 1.35rem;
       }
     }
 
@@ -1975,7 +2005,7 @@
         closeSSE();
         setConnState('', 'Connecting');
 
-        const src = new EventSource(`${basePath}events`);
+        const src = new EventSource('../events');
         sseSource = src;
         bumpWatchdog();
 
