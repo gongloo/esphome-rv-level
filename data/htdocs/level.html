@@ -522,7 +522,7 @@
       </div>
 
       <div class="topbar-actions">
-        <div class="conn-pill heading-pill" id="heading-pill" title="True North Heading">
+        <div class="conn-pill heading-pill" id="heading-pill" title="True North Heading" hidden>
           <svg id="heading-arrow" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
             <polygon points="6,1 10,10.5 6,9.4 2,10.5" fill="currentColor" />
           </svg>
@@ -1383,7 +1383,9 @@
         el.movingPill.hidden = !state.moving;
 
         const cardinals = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-        if (state.headingValid && Number.isFinite(state.heading)) {
+        const hasValidHeading = state.headingValid && Number.isFinite(state.heading);
+        el.headingPill.hidden = !hasValidHeading;
+        if (hasValidHeading) {
           const deg = ((Math.round(state.heading) % 360) + 360) % 360;
           const dir = cardinals[Math.floor(((deg + 22.5) % 360) / 45)];
           el.headingPill.classList.add('valid');

@@ -1,0 +1,101 @@
+# ==============================================================================
+# ESPHome RV Level - Optional True North Heading Add-On Package
+# Requires rv-level.yaml and a 1 Hz NMEA UDP stream (e.g., gps2udp -n)
+# ==============================================================================
+
+substitutions:
+  rv_heading_component_source: "github://gongloo/esphome-rv-level@main"
+  heading_udp_port: "2948"
+  imu_update_interval: "50ms"
+
+external_components:
+  - source: ${rv_heading_component_source}
+    id: "rv_heading_component"
+    components: [rv_heading]
+
+motion:
+  - id: !extend van_imu
+    gyroscope_odr: 52HZ
+    gyroscope_range: 250DPS
+
+udp:
+  - id: rv_heading_udp
+    port: ${heading_udp_port}
+    addresses: []
+
+binary_sensor:
+  - id: !remove van_moving
+
+rv_heading:
+  id: van_heading_hub
+  motion_id: van_imu
+  udp_id: rv_heading_udp
+  heading:
+    id: van_heading
+    name: "Van Heading"
+  heading_valid:
+    id: van_heading_valid
+    name: "Van Heading Valid"
+  moving:
+    id: van_moving
+    name: "Van Moving"
+  gps_fix_active:
+    id: van_gps_fix_active
+    name: "GPS Fix Active"
+
+sensor:
+  - id: !extend van_pitch
+    filters: !remove
+  - id: !extend van_pitch
+    filters:
+      - sliding_window_moving_average:
+          window_size: 16
+          send_every: 6
+      - or:
+          - delta: 0.05
+          - throttle: 30s
+
+  - id: !extend van_roll
+    filters: !remove
+  - id: !extend van_roll
+    filters:
+      - multiply: -1.0
+      - sliding_window_moving_average:
+          window_size: 16
+          send_every: 6
+      - or:
+          - delta: 0.05
+          - throttle: 30s
+
+button:
+  - id: !extend btn_calibrate_van_level
+    on_press: !remove
+  - id: !extend btn_calibrate_van_level
+    on_press:
+      - motion.calibrate_level:
+          id: van_imu
+          save: true
+          on_success:
+            - rv_heading.on_level_calibrated: van_heading_hub
+            - logger.log: "Van level calibration saved to NVS"
+          on_error:
+            - logger.log:
+                level: WARN
+                format: "Van level calibration failed"
+
+  - id: !extend btn_clear_van_level_cal
+    on_press: !remove
+  - id: !extend btn_clear_van_level_cal
+    on_press:
+      - motion.clear_calibration:
+          id: van_imu
+          save: true
+      - rv_heading.on_level_calibrated: van_heading_hub
+
+  - platform: template
+    id: btn_clear_van_heading
+    name: "Reset Van Heading"
+    icon: "mdi:compass-off-outline"
+    entity_category: "config"
+    on_press:
+      - rv_heading.clear: van_heading_hub

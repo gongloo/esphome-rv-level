@@ -4,11 +4,12 @@
 
 packages:
   rv_level: !include rv-level.yaml
+  # Optional True North heading (requires NMEA UDP stream via gps2udp -n):
+  # rv_heading: !include rv-heading.yaml
 
 substitutions:
   name: "rv-level"
   friendly_name: "RV Level"
-  rv_heading_component_source: "components"
 
 esphome:
   name: "${name}"

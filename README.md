@@ -58,7 +58,8 @@ Because IMUs can be mounted in any orientation, `rv-level.yaml` exposes `imu_axi
 ### 1. File Structure
 
 ```text
-├── rv-level.yaml                          # Bare-bones reusable ESPHome package
+├── rv-level.yaml                          # Base reusable ESPHome package (IMU leveling + 3D PWA)
+├── rv-heading.yaml                        # Optional True North heading add-on package (NMEA UDP)
 ├── example.yaml                           # Standalone ESP32 example configuration
 ├── LICENSE                                # MIT License
 ├── README.md                              # This documentation
@@ -72,16 +73,18 @@ Because IMUs can be mounted in any orientation, `rv-level.yaml` exposes `imu_axi
 
 ### 2. Option A: Include as a Package (Recommended)
 
-Include `rv-level.yaml` in your existing ESPHome device configuration (alongside your own `i2c:` and `web_server:` configuration):
+Include `rv-level.yaml` in your existing ESPHome device configuration (alongside your own `i2c:` and `web_server:` configuration). True North heading is **off by default**; add `rv-heading.yaml` if your van has a 1 Hz NMEA UDP stream (`gps2udp -n -u <IP>:2948`):
 
 ```yaml
 packages:
   rv_level:
     url: https://github.com/gongloo/esphome-rv-level
     ref: main
-    files: [rv-level.yaml]
+    files: [rv-level.yaml]                  # Base leveling only (default, no GPS required)
+    # files: [rv-level.yaml, rv-heading.yaml]  # Optional: add True North heading
     # Or, for a local checkout:
     # rv_level: !include ../esphome-rv-level/rv-level.yaml
+    # rv_heading: !include ../esphome-rv-level/rv-heading.yaml
 
 substitutions:
   # Optional overrides (shown with defaults)
@@ -145,9 +148,9 @@ esphome run your-device.yaml
 | Substitution | Default | Description |
 | :--- | :--- | :--- |
 | `imu_address` | `"0x6A"` | I2C address of the LSM6DS sensor |
-| `imu_update_interval` | `"50ms"` | IMU polling interval |
-| `heading_udp_port` | `"2948"` | UDP listen port for NMEA GNSS sentences (`gps2udp -n -u <IP>:2948`) |
-| `rv_heading_component_source` | `"github://gongloo/esphome-rv-level@main"` | External component source for `rv_heading` |
+| `imu_update_interval` | `"100ms"` (`"50ms"` with `rv-heading.yaml`) | IMU polling interval |
+| `heading_udp_port` | `"2948"` (`rv-heading.yaml`) | UDP listen port for NMEA GNSS sentences (`gps2udp -n -u <IP>:2948`) |
+| `rv_heading_component_source` | `"github://gongloo/esphome-rv-level@main"` (`rv-heading.yaml`) | External component source for `rv_heading` |
 | `imu_axis_x` | `"-x"` | Vehicle rear axis mapping |
 | `imu_axis_y` | `"z"` | Vehicle passenger-side axis mapping |
 | `imu_axis_z` | `"y"` | Vehicle up axis mapping |

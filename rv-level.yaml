@@ -5,10 +5,8 @@
 
 substitutions:
   web_host_component_source: "github://gongloo/esphome-web-host@v3.1.0"
-  rv_heading_component_source: "github://gongloo/esphome-rv-level@main"
-  heading_udp_port: "2948"
   imu_address: "0x6A"
-  imu_update_interval: "50ms"
+  imu_update_interval: "100ms"
   imu_axis_x: "-x"
   imu_axis_y: "z"
   imu_axis_z: "y"
@@ -25,9 +23,6 @@ external_components:
   - source: ${web_host_component_source}
     id: "web_host_component"
     components: [web_host, pwa_host]
-  - source: ${rv_heading_component_source}
-    id: "rv_heading_component"
-    components: [rv_heading]
 
 pwa_host:
   - id: rv_level_pwa
@@ -76,34 +71,21 @@ motion:
     update_interval: ${imu_update_interval}
     accelerometer_range: 2G
     accelerometer_odr: 52HZ
-    gyroscope_odr: 52HZ
-    gyroscope_range: 250DPS
+    gyroscope_odr: "OFF"
     axis_map:
       x: ${imu_axis_x}
       y: ${imu_axis_y}
       z: ${imu_axis_z}
 
-udp:
-  - id: rv_heading_udp
-    port: ${heading_udp_port}
-    addresses: []
-
-rv_heading:
-  id: van_heading_hub
-  motion_id: van_imu
-  udp_id: rv_heading_udp
-  heading:
-    id: van_heading
-    name: "Van Heading"
-  heading_valid:
-    id: van_heading_valid
-    name: "Van Heading Valid"
-  moving:
+binary_sensor:
+  - platform: motion
+    motion_id: van_imu
+    type: moving
     id: van_moving
     name: "Van Moving"
-  gps_fix_active:
-    id: van_gps_fix_active
-    name: "GPS Fix Active"
+    device_class: moving
+    threshold: ${motion_threshold}
+    duration: ${motion_duration}
 
 sensor:
   - platform: motion
@@ -114,8 +96,8 @@ sensor:
     accuracy_decimals: 2
     filters:
       - sliding_window_moving_average:
-          window_size: 16
-          send_every: 6
+          window_size: 8
+          send_every: 3
       - or:
           - delta: 0.05
           - throttle: 30s
@@ -129,8 +111,8 @@ sensor:
     filters:
       - multiply: -1.0
       - sliding_window_moving_average:
-          window_size: 16
-          send_every: 6
+          window_size: 8
+          send_every: 3
       - or:
           - delta: 0.05
           - throttle: 30s
@@ -157,7 +139,6 @@ button:
           id: van_imu
           save: true
           on_success:
-            - rv_heading.on_level_calibrated: van_heading_hub
             - logger.log: "Van level calibration saved to NVS"
           on_error:
             - logger.log:
@@ -173,15 +154,6 @@ button:
       - motion.clear_calibration:
           id: van_imu
           save: true
-      - rv_heading.on_level_calibrated: van_heading_hub
-
-  - platform: template
-    id: btn_clear_van_heading
-    name: "Reset Van Heading"
-    icon: "mdi:compass-off-outline"
-    entity_category: "config"
-    on_press:
-      - rv_heading.clear: van_heading_hub
 
 number:
   - platform: template
