@@ -21,9 +21,10 @@
   - Calculates per-corner lift height (in inches) to help you place leveling blocks under the low wheels.
   - Served directly from ESP32 flash via [`esphome-web-host`](https://github.com/gongloo/esphome-web-host) with offline service worker caching and Home Screen installation.
   - Includes a built-in **Demo Mode** (`?demo=1`) for previewing the interface without hardware.
-- **LSM6DSOX IMU & Motion Detection**:
+- **LSM6DSOX IMU, Motion & True North Heading**:
   - Uses ESPHome's native `lsm6ds` and `motion` components with configurable axis mapping (`imu_axis_x`, `imu_axis_y`, `imu_axis_z`).
-  - Publishes smoothed `Van Pitch` and `Van Roll` sensors, `IMU Temperature`, and a `Van Moving` binary sensor.
+  - Publishes smoothed `Van Pitch` and `Van Roll` sensors, `IMU Temperature`, `Van Moving`, and fused GNSS + gyro dead-reckoned `Van Heading` (`Van Heading Valid`, `GPS Fix Active`).
+  - Receives NMEA sentences over UDP (e.g., `gps2udp -n -u <IP>:2948` from `gpsd`) and persists parked heading in NVS across reboots.
 - **NVS-Persisted Calibration**:
   - Set your current parked stance as level (`Calibrate Van Level`) or revert to factory defaults (`Reset Van Level Calibration`) from the stock ESPHome web UI (`http://<device-name>.local/`) or Home Assistant.
 
@@ -144,7 +145,9 @@ esphome run your-device.yaml
 | Substitution | Default | Description |
 | :--- | :--- | :--- |
 | `imu_address` | `"0x6A"` | I2C address of the LSM6DS sensor |
-| `imu_update_interval` | `"100ms"` | IMU polling interval |
+| `imu_update_interval` | `"50ms"` | IMU polling interval |
+| `heading_udp_port` | `"2948"` | UDP listen port for NMEA GNSS sentences (`gps2udp -n -u <IP>:2948`) |
+| `rv_heading_component_source` | `"github://gongloo/esphome-rv-level@main"` | External component source for `rv_heading` |
 | `imu_axis_x` | `"-x"` | Vehicle rear axis mapping |
 | `imu_axis_y` | `"z"` | Vehicle passenger-side axis mapping |
 | `imu_axis_z` | `"y"` | Vehicle up axis mapping |
@@ -153,7 +156,7 @@ esphome run your-device.yaml
 | `default_wheelbase_in` | `"159.0"` | Initial wheelbase in inches (adjustable at runtime) |
 | `default_track_width_in` | `"71.0"` | Initial track width in inches (adjustable at runtime) |
 | `rv_model_file` | `"data/htdocs/ProMaster_2015_White_meshopt.glb"` | Path to the `.glb` 3D RV model (relative to package or config dir, or absolute) |
-| `web_host_component_source` | `"github://gongloo/esphome-web-host@v3.0.1"` | External component source for `web_host` and `pwa_host` |
+| `web_host_component_source` | `"github://gongloo/esphome-web-host@v3.1.0"` | External component source for `web_host` and `pwa_host` |
 
 ---
 
@@ -162,7 +165,7 @@ esphome run your-device.yaml
 Once flashed, open `http://<device-name>.local/level` (or `http://<device-ip>/level`) in your browser:
 
 - **Install as App**: On iOS Safari or Android Chrome, use **Add to Home Screen** / **Install App** for a full-screen standalone experience.
-- **Calibration**: Trigger `Calibrate Van Level` or `Reset Van Level Calibration` from the stock ESPHome web UI (`http://<device-name>.local/`) or Home Assistant.
+- **Calibration**: Trigger `Calibrate Van Level` or `Reset Van Level Calibration` from the stock ESPHome web UI (`http://<device-name>.local/`) or Home Assistant. Trigger `Reset Van Heading` to clear any NVS-persisted heading.
 - **Vehicle Dimensions**: Adjust **Wheelbase** and **Track Width** (in inches) at runtime from the stock ESPHome web UI (`http://<device-name>.local/`) or Home Assistant; values persist to NVS and update per-corner lift calculations live.
 - **Demo Mode**: Append `?demo=1` (e.g., `/level?demo=1`) to test pitch/roll sliders and presets without live IMU data.
 

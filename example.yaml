@@ -8,6 +8,7 @@ packages:
 substitutions:
   name: "rv-level"
   friendly_name: "RV Level"
+  rv_heading_component_source: "components"
 
 esphome:
   name: "${name}"
@@ -16,7 +17,7 @@ esphome:
   min_version: 2026.11.0
   project:
     name: "gongloo.rv-level"
-    version: "1.1.0"
+    version: "1.2.0"
 
 esp32:
   board: lolin_c3_mini

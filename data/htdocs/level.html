@@ -157,6 +157,23 @@
       color: #38BDF8;
     }
 
+    .heading-pill {
+      font-variant-numeric: tabular-nums;
+      color: var(--txt-muted);
+    }
+
+    .heading-pill.valid {
+      color: var(--txt-primary);
+    }
+
+    .heading-pill.valid #heading-arrow {
+      color: #FA5C47;
+    }
+
+    #heading-arrow {
+      flex-shrink: 0;
+    }
+
     /* 3D WebGL Stage */
     .stage-card {
       container: stage / inline-size;
@@ -505,6 +522,12 @@
       </div>
 
       <div class="topbar-actions">
+        <div class="conn-pill heading-pill" id="heading-pill" title="True North Heading">
+          <svg id="heading-arrow" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <polygon points="6,1 9.5,10.5 6,8.4 2.5,10.5" fill="currentColor" />
+          </svg>
+          <span id="heading-label">---&deg;</span>
+        </div>
         <div class="conn-pill" id="conn-pill">
           <span class="conn-dot"></span>
           <span id="conn-label">Connecting</span>
@@ -573,6 +596,11 @@
           <input type="range" id="demo-roll" min="-8" max="8" step="0.1" value="3.2">
           <span id="demo-roll-out">+3.2&deg;</span>
         </div>
+        <div class="demo-row">
+          <span>Heading</span>
+          <input type="range" id="demo-heading" min="0" max="359" step="1" value="312">
+          <span id="demo-heading-out">312&deg;</span>
+        </div>
         <div class="demo-presets">
           <button type="button" class="demo-btn" data-p="0" data-r="0">Level</button>
           <button type="button" class="demo-btn" data-p="1.1" data-r="3.2">Rear-Driver Low</button>
@@ -580,6 +608,7 @@
           <button type="button" class="demo-btn" data-p="-2.8" data-r="2.1">Front-Driver Low</button>
           <button type="button" class="demo-btn" data-p="-2.5" data-r="-2.5">Front-Pass Low</button>
           <button type="button" class="demo-btn" id="demo-moving-btn">Moving: Off</button>
+          <button type="button" class="demo-btn" id="demo-heading-valid-btn">Heading: Valid</button>
         </div>
       </div>
     </aside>
@@ -711,6 +740,16 @@
         out[0] = cr;      out[4] =  sr * cp; out[8]  = -sr * sp;
         out[1] = -sr;     out[5] =  cr * cp; out[9]  = -cr * sp;
         out[2] = 0;       out[6] =  sp;      out[10] = cp;
+        out[15] = 1;
+        return out;
+      }
+
+      function mat4RotY(rad) {
+        const c = Math.cos(rad), s = Math.sin(rad);
+        const out = new Float32Array(16);
+        out[0] = c;  out[2] = -s;
+        out[5] = 1;
+        out[8] = s;  out[10] = c;
         out[15] = 1;
         return out;
       }
@@ -1026,6 +1065,29 @@
         return m;
       }
 
+      // Build 3D True North chevron + "N" glyph at -Z and subtle South tick at +Z
+      function buildNorthMarkerMesh() {
+        const m = new MeshBuilder();
+        const y = 0.012;
+        const coral = [0.98, 0.36, 0.28];
+        const southCol = [0.58, 0.64, 0.72];
+
+        // Coral chevron outside outer reference ring (r = 4.35) pointing -Z
+        m.addTri([-0.36, y, -4.42], [0, y, -4.64], [0, y, -5.06], coral, 1.0, 0.0, [0, 1, 0]);
+        m.addTri([-0.36, y, -4.42], [0, y, -5.06], [0, y, -4.64], coral, 1.0, 0.0, [0, -1, 0]);
+        m.addTri([0, y, -4.64], [0.36, y, -4.42], [0, y, -5.06], coral, 1.0, 0.0, [0, 1, 0]);
+        m.addTri([0, y, -4.64], [0, y, -5.06], [0.36, y, -4.42], coral, 1.0, 0.0, [0, -1, 0]);
+
+        // Crisp flat 3D "N" block glyph beyond chevron tip
+        m.addDoubleQuad([-0.24, y, -5.88], [-0.14, y, -5.88], [-0.14, y, -5.28], [-0.24, y, -5.28], coral, 1.0, 0.0);
+        m.addDoubleQuad([0.14, y, -5.88], [0.24, y, -5.88], [0.24, y, -5.28], [0.14, y, -5.28], coral, 1.0, 0.0);
+        m.addDoubleQuad([-0.24, y, -5.88], [-0.14, y, -5.88], [0.24, y, -5.28], [0.14, y, -5.28], coral, 1.0, 0.0);
+
+        // Subtle South tick at +Z
+        m.addDoubleQuad([-0.035, y, 4.22], [0.035, y, 4.22], [0.035, y, 4.62], [-0.035, y, 4.62], southCol, 0.65, 0.0);
+        return m;
+      }
+
       // =========================================================================
       // WebGL1 Renderer Setup (Main Stage + Offscreen Mini Profile Renderer)
       // =========================================================================
@@ -1213,7 +1275,8 @@
           deck: mainCtx.uploadMesh(buildTiltedDeckMesh()),
           grid: mainCtx.uploadMesh(buildLevelGridMesh()),
           beacon: mainCtx.uploadMesh(buildBeaconMesh()),
-          pulseRing: mainCtx.uploadMesh(buildPulseRingMesh())
+          pulseRing: mainCtx.uploadMesh(buildPulseRingMesh()),
+          north: mainCtx.uploadMesh(buildNorthMarkerMesh())
         };
         fetch('rv_model.glb')
           .then((r) => {
@@ -1236,6 +1299,9 @@
       const el = {
         connPill: $('conn-pill'),
         connLabel: $('conn-label'),
+        headingPill: $('heading-pill'),
+        headingArrow: $('heading-arrow'),
+        headingLabel: $('heading-label'),
         tiltExagBtn: $('tilt-exag-btn'),
         tiltExagVal: $('tilt-exag-val'),
         camModePill: $('cam-mode-pill'),
@@ -1255,19 +1321,26 @@
         demoPanel: $('demo-panel'),
         demoPitch: $('demo-pitch'),
         demoRoll: $('demo-roll'),
+        demoHeading: $('demo-heading'),
         demoPitchOut: $('demo-pitch-out'),
         demoRollOut: $('demo-roll-out'),
-        demoMovingBtn: $('demo-moving-btn')
+        demoHeadingOut: $('demo-heading-out'),
+        demoMovingBtn: $('demo-moving-btn'),
+        demoHeadingValidBtn: $('demo-heading-valid-btn')
       };
 
       const state = {
         pitch: isDemo ? parseFloat(query.get('pitch') ?? '1.1') : NaN,
         roll:  isDemo ? parseFloat(query.get('roll') ?? '3.2') : NaN,
+        heading: isDemo ? parseFloat(query.get('heading') ?? '312') : NaN,
+        headingValid: isDemo,
         moving: false,
         wheelbaseIn: DEFAULT_WHEELBASE_IN,
         trackWidthIn: DEFAULT_TRACK_WIDTH_IN,
         smoothPitch: 0,
         smoothRoll: 0,
+        smoothHeading: 0,
+        hasSmoothHeading: false,
         tiltExaggeration: EXAGGERATION_HIGH,
         smoothExaggeration: EXAGGERATION_HIGH,
         cameraMode: 'auto', // 'auto' | 'manual'
@@ -1280,6 +1353,7 @@
 
       if (isDemo && Number.isNaN(state.pitch)) state.pitch = 1.1;
       if (isDemo && Number.isNaN(state.roll)) state.roll = 3.2;
+      if (isDemo && Number.isNaN(state.heading)) state.heading = 312;
 
       function fmtDeg(deg) {
         if (Math.abs(deg) < 0.05) return '0.0°';
@@ -1308,6 +1382,17 @@
 
       function updateTelemetryUI() {
         el.movingPill.hidden = !state.moving;
+
+        const cardinals = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+        if (state.headingValid && Number.isFinite(state.heading)) {
+          const deg = ((Math.round(state.heading) % 360) + 360) % 360;
+          const dir = cardinals[Math.floor(((deg + 22.5) % 360) / 45)];
+          el.headingPill.classList.add('valid');
+          el.headingLabel.textContent = `${dir} ${deg}°`;
+        } else {
+          el.headingPill.classList.remove('valid');
+          el.headingLabel.textContent = '---°';
+        }
 
         const p = state.pitch;
         const r = state.roll;
@@ -1524,6 +1609,22 @@
         state.smoothRoll  = lerp(state.smoothRoll, targetRoll, tiltAlpha);
         state.smoothExaggeration = lerp(state.smoothExaggeration, state.tiltExaggeration, tiltAlpha);
 
+        const hasValidHeading = state.headingValid && Number.isFinite(state.heading);
+        if (hasValidHeading) {
+          if (!state.hasSmoothHeading) {
+            state.smoothHeading = ((state.heading % 360) + 360) % 360;
+            state.hasSmoothHeading = true;
+          } else {
+            const diff = ((state.heading - state.smoothHeading + 540) % 360) - 180;
+            state.smoothHeading = ((state.smoothHeading + diff * tiltAlpha) % 360 + 360) % 360;
+          }
+          const arrowDeg = -state.smoothHeading + state.camAz / DEG2RAD;
+          el.headingArrow.style.transform = `rotate(${arrowDeg.toFixed(1)}deg)`;
+        } else {
+          state.hasSmoothHeading = false;
+          el.headingArrow.style.transform = 'rotate(0deg)';
+        }
+
         const tiltMag = Math.hypot(state.smoothPitch, state.smoothRoll);
         const tTilt = smoothstep(DEADZONE_DEG, FULL_TILT_DEG, tiltMag);
 
@@ -1610,6 +1711,12 @@
           const maxTilt = Math.max(Math.abs(state.smoothPitch), Math.abs(state.smoothRoll));
           const gridSev = severityFor(Number.isNaN(state.pitch) ? 0 : maxTilt);
           mainCtx.drawMesh(meshes.grid, vp, IDENT_MAT, gridSev.vec, true, false, false);
+
+          // 3b. True North marker on horizontal reference ring
+          if (hasValidHeading && meshes.north) {
+            const mNorth = mat4RotY(state.smoothHeading * DEG2RAD);
+            mainCtx.drawMesh(meshes.north, mat4Mul(vp, mNorth), mNorth, [1, 1, 1], true, false, false);
+          }
 
           // 4. Lowest corner(s) pulsing beacon, vertical lift column & outward sonar ripples
           if (!Number.isNaN(state.pitch) && state.lowestKeys.length > 0 && tiltMag > DEADZONE_DEG) {
@@ -1895,8 +2002,11 @@
         const syncSliders = () => {
           el.demoPitch.value = String(state.pitch);
           el.demoRoll.value = String(state.roll);
+          el.demoHeading.value = String(Math.round(state.heading));
           el.demoPitchOut.textContent = fmtDeg(state.pitch);
           el.demoRollOut.textContent = fmtDeg(state.roll);
+          el.demoHeadingOut.textContent = `${Math.round(state.heading)}°`;
+          el.demoHeadingValidBtn.textContent = `Heading: ${state.headingValid ? 'Valid' : 'Off'}`;
           updateTelemetryUI();
         };
 
@@ -1907,6 +2017,12 @@
             updateTelemetryUI();
           });
         }
+
+        el.demoHeading.addEventListener('input', () => {
+          state.heading = parseFloat(el.demoHeading.value);
+          el.demoHeadingOut.textContent = `${Math.round(state.heading)}°`;
+          updateTelemetryUI();
+        });
 
         document.querySelectorAll('.demo-btn[data-p]').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -1919,6 +2035,13 @@
         el.demoMovingBtn.addEventListener('click', () => {
           state.moving = !state.moving;
           el.demoMovingBtn.textContent = `Moving: ${state.moving ? 'On' : 'Off'}`;
+          updateTelemetryUI();
+        });
+
+        el.demoHeadingValidBtn.addEventListener('click', () => {
+          state.headingValid = !state.headingValid;
+          if (!state.headingValid) state.hasSmoothHeading = false;
+          el.demoHeadingValidBtn.textContent = `Heading: ${state.headingValid ? 'Valid' : 'Off'}`;
           updateTelemetryUI();
         });
 
@@ -1988,8 +2111,13 @@
           state.pitch = val;
         } else if (id === 'sensor/Van Roll' || id === 'sensor-van_roll') {
           state.roll = val;
+        } else if (id === 'sensor/Van Heading' || id === 'sensor-van_heading') {
+          state.heading = (data.value === null || data.value === 'NA' || !Number.isFinite(val)) ? NaN : val;
+        } else if (id === 'binary_sensor/Van Heading Valid' || id === 'binary_sensor-van_heading_valid') {
+          state.headingValid = data.value === true || data.value === 'ON';
+          if (!state.headingValid) state.hasSmoothHeading = false;
         } else if (id === 'binary_sensor/Van Moving' || id === 'binary_sensor-van_moving') {
-          state.moving = Boolean(data.value);
+          state.moving = data.value === true || data.value === 'ON';
         } else if ((id === 'number/Wheelbase' || id === 'number-wheelbase') && Number.isFinite(val) && val > 0) {
           state.wheelbaseIn = val;
         } else if ((id === 'number/Track Width' || id === 'number-track_width') && Number.isFinite(val) && val > 0) {

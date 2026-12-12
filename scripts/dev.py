@@ -37,7 +37,7 @@ def find_chrome():
     return None
 
 
-def make_handler(meshopt_path, pitch, roll, scale, settle_sec):
+def make_handler(meshopt_path, pitch, roll, heading, scale, settle_sec):
     class DevHandler(http.server.SimpleHTTPRequestHandler):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, directory=HTDOCS_DIR, **kwargs)
@@ -85,6 +85,8 @@ def make_handler(meshopt_path, pitch, roll, scale, settle_sec):
                 events = [
                     {"id": "sensor/Van Pitch", "value": pitch},
                     {"id": "sensor/Van Roll", "value": roll},
+                    {"id": "sensor/Van Heading", "value": heading},
+                    {"id": "binary_sensor/Van Heading Valid", "value": True},
                 ]
                 payload = "".join(f"event: state\ndata: {json.dumps(e)}\n\n" for e in events).encode("utf-8")
                 try:
@@ -123,7 +125,7 @@ def run_screenshot(args, meshopt_path):
     out_path = os.path.abspath(os.path.join(REPO_ROOT, args.out) if not os.path.isabs(args.out) else args.out)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
 
-    handler = make_handler(meshopt_path, args.pitch, args.roll, args.scale, args.settle)
+    handler = make_handler(meshopt_path, args.pitch, args.roll, args.heading, args.scale, args.settle)
     with QuietTCPServer(("127.0.0.1", 0), handler) as httpd:
         httpd.quiet = True
         port = httpd.server_address[1]
@@ -156,6 +158,7 @@ def main():
     parser.add_argument("--port", type=int, default=8123, help="HTTP server port (default: 8123)")
     parser.add_argument("--pitch", type=float, default=-2.4, help="Mock live SSE pitch in degrees")
     parser.add_argument("--roll", type=float, default=-1.2, help="Mock live SSE roll in degrees")
+    parser.add_argument("--heading", type=float, default=312.0, help="Mock live SSE heading in degrees")
     parser.add_argument("--width", type=int, default=382, help="Screenshot CSS width (default: 382)")
     parser.add_argument("--height", type=int, default=644, help="Screenshot CSS height (default: 644)")
     parser.add_argument("--scale", type=int, default=2, help="Retina scale factor (default: 2)")
@@ -171,7 +174,7 @@ def main():
         run_screenshot(args, meshopt_path)
         return
 
-    handler = make_handler(meshopt_path, args.pitch, args.roll, args.scale, args.settle)
+    handler = make_handler(meshopt_path, args.pitch, args.roll, args.heading, args.scale, args.settle)
     with QuietTCPServer(("127.0.0.1", args.port), handler) as httpd:
         print(f"Serving RV Level on http://127.0.0.1:{args.port}/level.html (Live) and ?demo=1 (Demo)")
         try:
