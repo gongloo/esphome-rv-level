@@ -167,7 +167,7 @@
     }
 
     .heading-pill.valid #heading-arrow {
-      color: #FA5C47;
+      color: var(--col-warn);
     }
 
     #heading-arrow {
@@ -524,7 +524,7 @@
       <div class="topbar-actions">
         <div class="conn-pill heading-pill" id="heading-pill" title="True North Heading">
           <svg id="heading-arrow" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-            <polygon points="6,1 9.5,10.5 6,8.4 2.5,10.5" fill="currentColor" />
+            <polygon points="6,1 10,10.5 2,10.5" fill="currentColor" />
           </svg>
           <span id="heading-label">---&deg;</span>
         </div>
@@ -1069,22 +1069,21 @@
       function buildNorthMarkerMesh() {
         const m = new MeshBuilder();
         const y = 0.012;
-        const coral = [0.98, 0.36, 0.28];
-        const southCol = [0.58, 0.64, 0.72];
+        const markerCol = [0.58, 0.64, 0.72];
 
-        // Coral chevron outside outer reference ring (r = 4.35) pointing -Z
-        m.addTri([-0.36, y, -4.42], [0, y, -4.64], [0, y, -5.06], coral, 1.0, 0.0, [0, 1, 0]);
-        m.addTri([-0.36, y, -4.42], [0, y, -5.06], [0, y, -4.64], coral, 1.0, 0.0, [0, -1, 0]);
-        m.addTri([0, y, -4.64], [0.36, y, -4.42], [0, y, -5.06], coral, 1.0, 0.0, [0, 1, 0]);
-        m.addTri([0, y, -4.64], [0, y, -5.06], [0.36, y, -4.42], coral, 1.0, 0.0, [0, -1, 0]);
+        // Slate-silver chevron outside outer reference ring (r = 4.35) pointing -Z
+        m.addTri([-0.36, y, -4.42], [0, y, -4.64], [0, y, -5.06], markerCol, 0.85, 0.0, [0, 1, 0]);
+        m.addTri([-0.36, y, -4.42], [0, y, -5.06], [0, y, -4.64], markerCol, 0.85, 0.0, [0, -1, 0]);
+        m.addTri([0, y, -4.64], [0.36, y, -4.42], [0, y, -5.06], markerCol, 0.85, 0.0, [0, 1, 0]);
+        m.addTri([0, y, -4.64], [0, y, -5.06], [0.36, y, -4.42], markerCol, 0.85, 0.0, [0, -1, 0]);
 
         // Crisp flat 3D "N" block glyph beyond chevron tip
-        m.addDoubleQuad([-0.24, y, -5.88], [-0.14, y, -5.88], [-0.14, y, -5.28], [-0.24, y, -5.28], coral, 1.0, 0.0);
-        m.addDoubleQuad([0.14, y, -5.88], [0.24, y, -5.88], [0.24, y, -5.28], [0.14, y, -5.28], coral, 1.0, 0.0);
-        m.addDoubleQuad([-0.24, y, -5.88], [-0.14, y, -5.88], [0.24, y, -5.28], [0.14, y, -5.28], coral, 1.0, 0.0);
+        m.addDoubleQuad([-0.24, y, -5.88], [-0.14, y, -5.88], [-0.14, y, -5.28], [-0.24, y, -5.28], markerCol, 0.85, 0.0);
+        m.addDoubleQuad([0.14, y, -5.88], [0.24, y, -5.88], [0.24, y, -5.28], [0.14, y, -5.28], markerCol, 0.85, 0.0);
+        m.addDoubleQuad([-0.24, y, -5.88], [-0.14, y, -5.88], [0.24, y, -5.28], [0.14, y, -5.28], markerCol, 0.85, 0.0);
 
         // Subtle South tick at +Z
-        m.addDoubleQuad([-0.035, y, 4.22], [0.035, y, 4.22], [0.035, y, 4.62], [-0.035, y, 4.62], southCol, 0.65, 0.0);
+        m.addDoubleQuad([-0.035, y, 4.22], [0.035, y, 4.22], [0.035, y, 4.62], [-0.035, y, 4.62], markerCol, 0.65, 0.0);
         return m;
       }
 
@@ -1618,8 +1617,7 @@
             const diff = ((state.heading - state.smoothHeading + 540) % 360) - 180;
             state.smoothHeading = ((state.smoothHeading + diff * tiltAlpha) % 360 + 360) % 360;
           }
-          const arrowDeg = -state.smoothHeading + state.camAz / DEG2RAD;
-          el.headingArrow.style.transform = `rotate(${arrowDeg.toFixed(1)}deg)`;
+          el.headingArrow.style.transform = `rotate(${state.smoothHeading.toFixed(1)}deg)`;
         } else {
           state.hasSmoothHeading = false;
           el.headingArrow.style.transform = 'rotate(0deg)';
@@ -1629,13 +1627,10 @@
         const tTilt = smoothstep(DEADZONE_DEG, FULL_TILT_DEG, tiltMag);
 
         const size = syncCanvasSize();
-        // Ensure full 6.36m ProMaster and level ring remain cleanly inside both frustum axes
         const halfFovY = 19 * DEG2RAD;
-        const sinHalfY = Math.sin(halfFovY);
-        const tanHalfX = Math.tan(halfFovY) * size.aspect;
-        const sinHalfX = tanHalfX / Math.hypot(1, tanHalfX);
-        const fitRadius = lerp(5.05, 3.65, tTilt);
-        const targetDist = (fitRadius / Math.min(sinHalfY, sinHalfX)) * state.userZoomScale;
+        const tanHalfY = Math.tan(halfFovY);
+        const tanHalfX = tanHalfY * size.aspect;
+        const targetY = lerp(CAM_TOP_DOWN_TARGET_Y, CAM_MIN_TILT_TARGET_Y, tTilt);
 
         if (state.cameraMode === 'auto') {
           const targetElev = lerp(CAM_TOP_DOWN_ELEV_DEG * DEG2RAD, CAM_MIN_TILT_ELEV_DEG * DEG2RAD, tTilt);
@@ -1654,6 +1649,47 @@
           const camAlpha = 1 - Math.exp(-dt / 0.42);
           state.camAz   = wrapAngle(state.camAz + wrapAngle(targetAz - state.camAz) * camAlpha);
           state.camElev = lerp(state.camElev, targetElev, camAlpha);
+        }
+
+        // Exact camera-space frustum fit around the van, level circles, and North marker
+        const ca = Math.cos(state.camAz), sa = Math.sin(state.camAz);
+        const ce = Math.cos(state.camElev), se = Math.sin(state.camElev);
+        const rx = ca, rz = -sa;
+        const ux = -se * sa, uy = ce, uz = -se * ca;
+        const dx = ce * sa, dy = se, dz = ce * ca;
+        const margin = 1.07;
+        let fitDist = 6.0;
+        const includeFitPt = (px, py, pz) => {
+          const qx = px, qy = py - targetY, qz = pz;
+          const xCam = Math.abs(qx * rx + qz * rz) * margin;
+          const yCam = Math.abs(qx * ux + qy * uy + qz * uz) * margin;
+          const zCam = qx * dx + qy * dy + qz * dz;
+          const reqX = zCam + xCam / tanHalfX;
+          const reqY = zCam + yCam / tanHalfY;
+          if (reqX > fitDist) fitDist = reqX;
+          if (reqY > fitDist) fitDist = reqY;
+        };
+        for (const sx of [-1.15, 1.15]) {
+          for (const sy of [0, 2.68]) {
+            for (const sz of [-3.25, 3.25]) includeFitPt(sx, sy, sz);
+          }
+        }
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2;
+          includeFitPt(4.42 * Math.cos(a), 0, 4.42 * Math.sin(a));
+        }
+        includeFitPt(0, 0.005, -5.08);
+        if (hasValidHeading) {
+          const hRad = state.smoothHeading * DEG2RAD;
+          const ch = Math.cos(hRad), sh = Math.sin(hRad);
+          for (const [nx, nz] of [[-0.24, -5.88], [0.24, -5.88], [0, 4.62]]) {
+            includeFitPt(nx * ch + nz * sh, 0.012, -nx * sh + nz * ch);
+          }
+        }
+        const targetDist = fitDist * state.userZoomScale;
+
+        if (state.cameraMode === 'auto') {
+          const camAlpha = 1 - Math.exp(-dt / 0.42);
           state.camDist = lerp(state.camDist, targetDist, camAlpha);
 
           if (tiltMag <= DEADZONE_DEG) {
@@ -1677,7 +1713,6 @@
           gl.clearColor(0, 0, 0, 0);
           gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-          const targetY = lerp(CAM_TOP_DOWN_TARGET_Y, CAM_MIN_TILT_TARGET_Y, tTilt);
           const eye = [
             state.camDist * Math.cos(state.camElev) * Math.sin(state.camAz),
             targetY + state.camDist * Math.sin(state.camElev),
