@@ -26,30 +26,31 @@ external_components:
 
 pwa_host:
   - id: rv_level_pwa
+    base_path: "level"
     name: "RV Level"
     short_name: "RV Level"
-    start_url: "level"
+    start_url: "index.html"
     orientation: "any"
     theme_color: "#070E1B"
     background_color: "#070E1B"
     icons:
       - id: web_level_apple_icon
         file: "data/htdocs/apple-touch-icon.png"
-        url: "/apple-touch-icon.png"
+        url: "apple-touch-icon.png"
         sizes: "180x180"
         purpose: "any"
     sources:
       - files:
           - id: web_level_page
             file: "data/htdocs/level.html"
-            url: "/level"
-            aliases: ["level.html"]
+            url: "/"
+            aliases: ["index.html", "level.html"]
           - id: web_level_favicon
             file: "data/htdocs/favicon.svg"
-            url: "/favicon.svg"
+            url: "favicon.svg"
           - id: web_level_van_model
             file: ${rv_model_file}
-            url: "/rv_model.glb"
+            url: "rv_model.glb"
             content_type: "model/gltf-binary"
             strategy: stale_while_revalidate
       - source:
@@ -60,7 +61,7 @@ pwa_host:
         files:
           - id: web_level_meshopt_decoder
             file: "meshopt_decoder_reference.js"
-            url: "/meshopt_decoder.js"
+            url: "meshopt_decoder.js"
             strategy: stale_while_revalidate
 
 motion:

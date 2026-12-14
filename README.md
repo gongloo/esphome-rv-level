@@ -24,6 +24,10 @@
 - **LSM6DSOX IMU & Motion Detection**:
   - Uses ESPHome's native `lsm6ds` and `motion` components with configurable axis mapping (`imu_axis_x`, `imu_axis_y`, `imu_axis_z`).
   - Publishes smoothed `Van Pitch` and `Van Roll` sensors, `IMU Temperature`, and a `Van Moving` binary sensor.
+- **Optional True North Heading (`rv-heading.yaml`, off by default)**:
+  - Opt-in add-on package that fuses 20 Hz LSM6DSOX yaw-rate dead reckoning with 1 Hz NMEA sentences over UDP (e.g., `gps2udp -n -u <IP>:2948` from `gpsd`).
+  - Exposes `Van Heading`, `Van Heading Valid`, `GPS Fix Active`, and `Reset Van Heading`, replaces `Van Moving` with ZUPT/GNSS stationary detection, and persists parked heading in NVS across reboots.
+  - The 3D PWA automatically hides the compass pill and North marker when heading is disabled or not yet locked.
 - **NVS-Persisted Calibration**:
   - Set your current parked stance as level (`Calibrate Van Level`) or revert to factory defaults (`Reset Van Level Calibration`) from the stock ESPHome web UI (`http://<device-name>.local/`) or Home Assistant.
 
@@ -57,7 +61,8 @@ Because IMUs can be mounted in any orientation, `rv-level.yaml` exposes `imu_axi
 ### 1. File Structure
 
 ```text
-├── rv-level.yaml                          # Bare-bones reusable ESPHome package
+├── rv-level.yaml                          # Base reusable ESPHome package (IMU leveling + 3D PWA)
+├── rv-heading.yaml                        # Optional True North heading add-on package (NMEA UDP)
 ├── example.yaml                           # Standalone ESP32 example configuration
 ├── LICENSE                                # MIT License
 ├── README.md                              # This documentation
@@ -71,16 +76,18 @@ Because IMUs can be mounted in any orientation, `rv-level.yaml` exposes `imu_axi
 
 ### 2. Option A: Include as a Package (Recommended)
 
-Include `rv-level.yaml` in your existing ESPHome device configuration (alongside your own `i2c:` and `web_server:` configuration):
+Include `rv-level.yaml` in your existing ESPHome device configuration (alongside your own `i2c:` and `web_server:` configuration). True North heading is **off by default**; add `rv-heading.yaml` if your van has a 1 Hz NMEA UDP stream (`gps2udp -n -u <IP>:2948`):
 
 ```yaml
 packages:
   rv_level:
     url: https://github.com/gongloo/esphome-rv-level
     ref: main
-    files: [rv-level.yaml]
+    files: [rv-level.yaml]                  # Base leveling only (default, no GPS required)
+    # files: [rv-level.yaml, rv-heading.yaml]  # Optional: add True North heading
     # Or, for a local checkout:
     # rv_level: !include ../esphome-rv-level/rv-level.yaml
+    # rv_heading: !include ../esphome-rv-level/rv-heading.yaml
 
 substitutions:
   # Optional overrides (shown with defaults)
@@ -144,16 +151,18 @@ esphome run your-device.yaml
 | Substitution | Default | Description |
 | :--- | :--- | :--- |
 | `imu_address` | `"0x6A"` | I2C address of the LSM6DS sensor |
-| `imu_update_interval` | `"100ms"` | IMU polling interval |
+| `imu_update_interval` | `"100ms"` (`"50ms"` with optional `rv-heading.yaml`) | IMU polling interval |
+| `heading_udp_port` | `"2948"` *(optional, `rv-heading.yaml` only)* | UDP listen port for NMEA GNSS sentences (`gps2udp -n -u <IP>:2948`) |
+| `rv_heading_component_source` | `"github://gongloo/esphome-rv-level@main"` *(optional, `rv-heading.yaml` only)* | External component source for `rv_heading` |
 | `imu_axis_x` | `"-x"` | Vehicle rear axis mapping |
 | `imu_axis_y` | `"z"` | Vehicle passenger-side axis mapping |
 | `imu_axis_z` | `"y"` | Vehicle up axis mapping |
-| `motion_threshold` | `"0.05"` | Acceleration threshold for `Van Moving` |
-| `motion_duration` | `"5s"` | Hold duration before `Van Moving` clears |
+| `motion_threshold` | `"0.05"` | Acceleration threshold for `Van Moving` *(base `rv-level.yaml` only; `rv-heading.yaml` uses ZUPT/GNSS stationary detection)* |
+| `motion_duration` | `"5s"` | Hold duration before `Van Moving` clears *(base `rv-level.yaml` only)* |
 | `default_wheelbase_in` | `"159.0"` | Initial wheelbase in inches (adjustable at runtime) |
 | `default_track_width_in` | `"71.0"` | Initial track width in inches (adjustable at runtime) |
 | `rv_model_file` | `"data/htdocs/ProMaster_2015_White_meshopt.glb"` | Path to the `.glb` 3D RV model (relative to package or config dir, or absolute) |
-| `web_host_component_source` | `"github://gongloo/esphome-web-host@v3.0.1"` | External component source for `web_host` and `pwa_host` |
+| `web_host_component_source` | `"github://gongloo/esphome-web-host@v3.1.0"` | External component source for `web_host` and `pwa_host` |
 
 ---
 
@@ -162,7 +171,7 @@ esphome run your-device.yaml
 Once flashed, open `http://<device-name>.local/level` (or `http://<device-ip>/level`) in your browser:
 
 - **Install as App**: On iOS Safari or Android Chrome, use **Add to Home Screen** / **Install App** for a full-screen standalone experience.
-- **Calibration**: Trigger `Calibrate Van Level` or `Reset Van Level Calibration` from the stock ESPHome web UI (`http://<device-name>.local/`) or Home Assistant.
+- **Calibration**: Trigger `Calibrate Van Level` or `Reset Van Level Calibration` from the stock ESPHome web UI (`http://<device-name>.local/`) or Home Assistant. When optional `rv-heading.yaml` is enabled, `Reset Van Heading` is also available to clear any NVS-persisted heading.
 - **Vehicle Dimensions**: Adjust **Wheelbase** and **Track Width** (in inches) at runtime from the stock ESPHome web UI (`http://<device-name>.local/`) or Home Assistant; values persist to NVS and update per-corner lift calculations live.
 - **Demo Mode**: Append `?demo=1` (e.g., `/level?demo=1`) to test pitch/roll sliders and presets without live IMU data.
 

@@ -4,6 +4,8 @@
 
 packages:
   rv_level: !include rv-level.yaml
+  # Optional True North heading (requires NMEA UDP stream via gps2udp -n):
+  # rv_heading: !include rv-heading.yaml
 
 substitutions:
   name: "rv-level"
@@ -16,7 +18,7 @@ esphome:
   min_version: 2026.11.0
   project:
     name: "gongloo.rv-level"
-    version: "1.1.0"
+    version: "1.2.0"
 
 esp32:
   board: lolin_c3_mini
